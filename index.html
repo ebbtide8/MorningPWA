@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PWA バッジ検証ツール</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#1e293b">
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      margin: 0;
+      padding: 20px;
+      line-height: 1.6;
+    }
+    h1 { font-size: 1.25rem; margin-top: 0; }
+    .card {
+      background: #1e293b;
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .card h2 {
+      font-size: 1rem;
+      margin: 0 0 8px 0;
+      color: #38bdf8;
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    button {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary { background: #475569; }
+    button.danger { background: #dc2626; }
+    #log {
+      background: #020617;
+      color: #a7f3d0;
+      font-family: monospace;
+      font-size: 0.8rem;
+      padding: 12px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      min-height: 100px;
+    }
+    .status {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <h1>PWA 通知バッジ検証</h1>
+
+  <div class="card">
+    <h2>環境ステータス</h2>
+    <div id="env-status" class="status">確認中...</div>
+  </div>
+
+  <div class="card">
+    <h2>方法A：Badging API（iOS / デスクトップ向け）</h2>
+    <div class="status">AndroidのChromeでは通常非対応（APIの有無を検証）</div>
+    <div class="btn-group">
+      <button onclick="setApiBadge(3)">バッジに「3」をセット</button>
+      <button onclick="setApiBadge(12)">バッジに「12」をセット</button>
+      <button class="danger" onclick="clearApiBadge()">バッジを消去</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>方法B：通知連動ドット（Android標準の仕組み）</h2>
+    <div class="status">未読通知を出すことでホームアイコンにドットを表示</div>
+    <div class="btn-group">
+      <button class="secondary" onclick="requestNotifPermission()">1. 通知を許可する</button>
+      <button onclick="showBadgeNotification()">2. 通知を出してドット表示</button>
+      <button class="danger" onclick="clearBadgeNotifications()">3. 通知を消してドット消去</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>実行ログ</h2>
+    <div id="log">待機中...</div>
+  </div>
+
+  <script>
+    const logEl = document.getElementById('log');
+    const envEl = document.getElementById('env-status');
+
+    function addLog(msg) {
+      const time = new Date().toLocaleTimeString('ja-JP', { hour12: false });
+      logEl.textContent = `[${time}] ${msg}\n` + logEl.textContent;
+    }
+
+    // Service Worker 登録
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js')
+        .then(() => addLog('Service Worker 登録完了'))
+        .catch(err => addLog('SW 登録エラー: ' + err));
+    }
+
+    // 環境判定表示
+    const hasBadging = 'setAppBadge' in navigator;
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const notifPerm = 'Notification' in window ? Notification.permission : '非対応';
+    envEl.innerHTML = [
+      `・Badging API: <strong>${hasBadging ? 'あり' : 'なし'}</strong>`,
+      `・PWA起動(standalone): <strong>${isStandalone ? 'はい' : 'いいえ（ブラウザタブ）'}</strong>`,
+      `・通知権限: <strong>${notifPerm}</strong>`
+    ].join('<br>');
+
+    // 方法A: Badging API
+    async function setApiBadge(count) {
+      if (!('setAppBadge' in navigator)) {
+        addLog('この環境は navigator.setAppBadge に非対応です');
+        return;
+      }
+      try {
+        await navigator.setAppBadge(count);
+        addLog(`setAppBadge(${count}) 成功 → ホーム画面を確認してください`);
+      } catch (err) {
+        addLog(`setAppBadge エラー: ${err}`);
+      }
+    }
+
+    async function clearApiBadge() {
+      if (!('clearAppBadge' in navigator)) {
+        addLog('この環境は navigator.clearAppBadge に非対応です');
+        return;
+      }
+      try {
+        await navigator.clearAppBadge();
+        addLog('clearAppBadge() 成功');
+      } catch (err) {
+        addLog(`clearAppBadge エラー: ${err}`);
+      }
+    }
+
+    // 方法B: 通知連動（Android用）
+    async function requestNotifPermission() {
+      if (!('Notification' in window)) {
+        addLog('Notification API 非対応です');
+        return;
+      }
+      const perm = await Notification.requestPermission();
+      addLog(`通知権限の結果: ${perm}`);
+      location.reload();
+    }
+
+    async function showBadgeNotification() {
+      if (Notification.permission !== 'granted') {
+        addLog('先に「1. 通知を許可する」を押してください');
+        return;
+      }
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        await reg.showNotification('未読アイテムがあります', {
+          body: 'この通知が残っている間、Androidではアイコンにドットが付きます。',
+          tag: 'pwa-badge-test',
+          icon: './icon.svg',
+          silent: true
+        });
+        addLog('通知を発行しました → ホーム画面に戻ってアイコンのドットを確認してください');
+      } catch (err) {
+        addLog(`通知発行エラー: ${err}`);
+      }
+    }
+
+    async function clearBadgeNotifications() {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const notifications = await reg.getNotifications({ tag: 'pwa-badge-test' });
+        notifications.forEach(n => n.close());
+        addLog(`通知を ${notifications.length} 件閉じました（ドットも消えます）`);
+      } catch (err) {
+        addLog(`通知消去エラー: ${err}`);
+      }
+    }
+  </script>
+</body>
+</html>
