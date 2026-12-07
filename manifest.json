@@ -1,10 +1,10 @@
 {
-  "name": "PWA バッジ検証ツール",
-  "short_name": "BadgeTest",
+  "name": "勤務リマインダー PWA",
+  "short_name": "勤務通知",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#1e293b",
+  "background_color": "#0b1120",
+  "theme_color": "#0f172a",
   "icons": [
     {
       "src": "./icon-192.png",
