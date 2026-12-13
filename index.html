@@ -206,6 +206,7 @@
       align-items: center;
       margin-bottom: 8px;
       gap: 8px;
+      flex-wrap: wrap;
     }
 
     .card-title {
@@ -225,6 +226,40 @@
       stroke: var(--accent-sky);
       stroke-width: 1.8;
       fill: none;
+    }
+
+    /* カード内コンパクトタブUI */
+    .card-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: 1px solid rgba(2, 132, 199, 0.18);
+      background: rgba(255, 255, 255, 0.55);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.7rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      line-height: 1.35;
+    }
+
+    .tab-btn:hover {
+      background: #ffffff;
+      color: var(--accent-sky);
+    }
+
+    .tab-btn.is-active {
+      background: var(--accent-sky);
+      border-color: var(--accent-sky);
+      color: #ffffff;
     }
 
     .span-12 { grid-column: span 12; }
@@ -469,7 +504,7 @@
       position: relative;
       top: 2px;
       flex-shrink: 0;
-      pointer-events: none; /* 手動チェック不可（飾り） */
+      pointer-events: none;
     }
 
     .todo-checkbox-deco:checked {
@@ -710,13 +745,14 @@
       </ul>
     </section>
 
-    <!-- 5. おもなニュース（最大35文字・以降…） -->
+    <!-- 5. おもなニュース（source ごとにタブ切り替え・最大35文字・以降…） -->
     <section class="card span-7">
       <div class="card-header">
         <h2 class="card-title">
           <svg viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
           おもなニュース
         </h2>
+        <div class="card-tabs" id="news-tabs"></div>
       </div>
       <ul class="unified-list" id="news-list">
         <li class="empty-msg">読み込み中...</li>
@@ -749,13 +785,14 @@
       </div>
     </section>
 
-    <!-- 8. 今日のTV・ラジオ番組（最大35文字・以降…） -->
+    <!-- 8. 今日のTV・ラジオ番組（午前/午後/夜/深夜 4区分タブ切り替え・最大35文字・以降…） -->
     <section class="card span-7">
       <div class="card-header">
         <h2 class="card-title">
           <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
           今日のTV・ラジオ番組
         </h2>
+        <div class="card-tabs" id="media-tabs"></div>
       </div>
       <ul class="unified-list" id="media-list">
         <li class="empty-msg">読み込み中...</li>
@@ -790,11 +827,48 @@
 <script>
   const STORAGE_KEYS = {
     AUTH_CONFIG: "morning_briefing_auth_v1",
-    GAS_CACHE: "morning_briefing_gas_v3",
+    GAS_CACHE: "morning_briefing_gas_v4",
     WEATHER_CACHE: "morning_briefing_weather_v2"
   };
 
   const FALLBACK_COORDS = { lat: 34.6937, lon: 135.5023, fallbackCity: "大阪府 大阪市（既定値）" };
+
+  // タブ状態管理
+  let currentNewsItems = [];
+  let selectedNewsSource = "";
+  let currentMediaItems = [];
+  let selectedMediaSlot = getDefaultMediaSlot();
+
+  /**
+   * 現在時刻に応じたデフォルトの番組時間帯区分を返す
+   * ・5:00〜11:59  -> morning（午前）
+   * ・12:00〜17:59 -> afternoon（午後）
+   * ・18:00〜23:59 -> night（夜）
+   * ・0:00〜4:59   -> midnight（深夜）
+   */
+  function getDefaultMediaSlot(date = new Date()) {
+    const h = date.getHours();
+    if (h >= 5 && h < 12) return "morning";
+    if (h >= 12 && h < 18) return "afternoon";
+    if (h >= 18 && h < 24) return "night";
+    return "midnight";
+  }
+
+  /**
+   * 番組の開始時刻から4区分のスロットキーを判定
+   */
+  function classifyMediaTimeSlot(m) {
+    if (m.isAllDay || !m.time || m.time === "放送") return "all";
+    const parts = String(m.time).split(":");
+    if (parts.length < 2) return "morning";
+    const h = Number(parts[0]);
+    if (Number.isNaN(h)) return "morning";
+
+    if (m.isNextDay || h >= 24 || (h >= 0 && h < 5)) return "midnight";
+    if (h >= 5 && h < 12) return "morning";
+    if (h >= 12 && h < 18) return "afternoon";
+    return "night";
+  }
 
   function isEveningMode(date = new Date()) {
     const h = date.getHours();
@@ -975,7 +1049,7 @@
       transitStatusEl.innerHTML = `<span class="status-dot"></span><span>${escapeHtml(data.transit.statusText || "平常運転")}</span>`;
     }
 
-    // 3. 今日の予定（複数カレンダー統合）
+    // 3. 今日の予定
     const eventsEl = document.getElementById("events-list");
     if (data.events && data.events.length > 0) {
       eventsEl.innerHTML = data.events.map(ev => {
@@ -992,7 +1066,7 @@
       eventsEl.innerHTML = `<li class="empty-msg">${evening ? "今日・明日の予定はありません" : "本日の予定はありません"}</li>`;
     }
 
-    // 4. 今日のタスク（飾りチェックボックス＋実際のGoogle Tasks状態を反映＋クリックで別ウィンドウ遷移）
+    // 4. 今日のタスク
     const tasksEl = document.getElementById("tasks-list");
     if (data.tasks && data.tasks.length > 0) {
       tasksEl.innerHTML = data.tasks.map(task => {
@@ -1010,21 +1084,8 @@
       tasksEl.innerHTML = `<li class="empty-msg">${evening ? "今日・明日のタスクはありません" : "本日のタスクはありません"}</li>`;
     }
 
-    // 5. おもなニュース（最大35文字・以降…）
-    const newsEl = document.getElementById("news-list");
-    if (data.news && data.news.length > 0) {
-      newsEl.innerHTML = data.news.map(item => {
-        const shortTitle = truncateText(item.title, 35);
-        return `<li>
-          ${item.source ? `<span class="station-badge">${escapeHtml(item.source)}</span>` : ""}
-          <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(item.title)}">
-            ${escapeHtml(shortTitle)}
-          </a>
-        </li>`;
-      }).join("");
-    } else {
-      newsEl.innerHTML = `<li class="empty-msg">ニュースを取得できませんでした</li>`;
-    }
+    // 5. おもなニュース（source ごとにタブ切り替え）
+    renderNewsWithTabs(data.news || []);
 
     // 6. 今日は何の日
     const anniContainer = document.getElementById("anniversary-container");
@@ -1043,20 +1104,115 @@
       sentoContainer.innerHTML = `<p class="sento-open-msg">登録されている銭湯はすべて営業日です</p>`;
     }
 
-    // 8. 今日のTV・ラジオ番組（最大35文字・以降…）
-    const mediaEl = document.getElementById("media-list");
-    if (data.media && data.media.length > 0) {
-      mediaEl.innerHTML = data.media.map(m => {
-        const shortTitle = truncateText(m.title, 35);
-        return `<li>
-          <span class="time-badge num">${escapeHtml(m.time)}</span>
-          ${m.station ? `<span class="station-badge">${escapeHtml(m.station)}</span>` : ""}
-          <span title="${escapeHtml(m.title)}">${escapeHtml(shortTitle)}</span>
-        </li>`;
-      }).join("");
-    } else {
-      mediaEl.innerHTML = `<li class="empty-msg">本日登録されている番組はありません</li>`;
+    // 8. 今日のTV・ラジオ番組（午前/午後/夜/深夜 4区分タブ切り替え）
+    renderMediaWithTabs(data.media || []);
+  }
+
+  /* =========================================================
+     5. おもなニュース タブ描画・切り替え
+     ========================================================= */
+  function renderNewsWithTabs(newsItems) {
+    currentNewsItems = newsItems;
+    const tabsEl = document.getElementById("news-tabs");
+    const listEl = document.getElementById("news-list");
+
+    if (!newsItems || newsItems.length === 0) {
+      tabsEl.innerHTML = "";
+      listEl.innerHTML = `<li class="empty-msg">ニュースを取得できませんでした</li>`;
+      return;
     }
+
+    // ユニークな source 一覧を登場順に抽出
+    const sources = [];
+    newsItems.forEach(item => {
+      const src = (item.source || "その他").trim();
+      if (!sources.includes(src)) sources.push(src);
+    });
+
+    if (!sources.includes(selectedNewsSource)) {
+      selectedNewsSource = sources[0];
+    }
+
+    tabsEl.innerHTML = sources.map(src => {
+      const activeClass = src === selectedNewsSource ? "is-active" : "";
+      return `<button type="button" class="tab-btn ${activeClass}" data-news-source="${escapeHtml(src)}">${escapeHtml(src)}</button>`;
+    }).join("");
+
+    tabsEl.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedNewsSource = btn.dataset.newsSource;
+        renderNewsWithTabs(currentNewsItems);
+      });
+    });
+
+    const filtered = newsItems.filter(item => (item.source || "その他").trim() === selectedNewsSource);
+    if (filtered.length === 0) {
+      listEl.innerHTML = `<li class="empty-msg">このタブのニュースはありません</li>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(item => {
+      const shortTitle = truncateText(item.title, 35);
+      return `<li>
+        <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(item.title)}">
+          ${escapeHtml(shortTitle)}
+        </a>
+      </li>`;
+    }).join("");
+  }
+
+  /* =========================================================
+     8. 今日のTV・ラジオ番組 4区分タブ描画・切り替え
+     ========================================================= */
+  function renderMediaWithTabs(mediaItems) {
+    currentMediaItems = mediaItems;
+    const tabsEl = document.getElementById("media-tabs");
+    const listEl = document.getElementById("media-list");
+
+    const slots = [
+      { key: "morning",   label: "午前", title: "5:00〜12:00" },
+      { key: "afternoon", label: "午後", title: "12:00〜18:00" },
+      { key: "night",     label: "夜",   title: "18:00〜0:00" },
+      { key: "midnight",  label: "深夜", title: "翌日0:00〜5:00" }
+    ];
+
+    tabsEl.innerHTML = slots.map(slot => {
+      const activeClass = slot.key === selectedMediaSlot ? "is-active" : "";
+      return `<button type="button" class="tab-btn ${activeClass}" data-media-slot="${slot.key}" title="${slot.title}">${slot.label}</button>`;
+    }).join("");
+
+    tabsEl.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        selectedMediaSlot = btn.dataset.mediaSlot;
+        renderMediaWithTabs(currentMediaItems);
+      });
+    });
+
+    if (!mediaItems || mediaItems.length === 0) {
+      listEl.innerHTML = `<li class="empty-msg">本日登録されている番組はありません</li>`;
+      return;
+    }
+
+    const filtered = mediaItems.filter(m => {
+      const slot = classifyMediaTimeSlot(m);
+      return slot === "all" || slot === selectedMediaSlot;
+    });
+
+    if (filtered.length === 0) {
+      const currentSlotObj = slots.find(s => s.key === selectedMediaSlot);
+      const labelText = currentSlotObj ? `${currentSlotObj.label}（${currentSlotObj.title}）` : "この時間帯";
+      listEl.innerHTML = `<li class="empty-msg">${labelText}の番組はありません</li>`;
+      return;
+    }
+
+    listEl.innerHTML = filtered.map(m => {
+      const shortTitle = truncateText(m.title, 35);
+      return `<li>
+        <span class="time-badge num">${escapeHtml(m.time)}</span>
+        ${m.station ? `<span class="station-badge">${escapeHtml(m.station)}</span>` : ""}
+        <span title="${escapeHtml(m.title)}">${escapeHtml(shortTitle)}</span>
+      </li>`;
+    }).join("");
   }
 
   /* =========================================================
@@ -1281,14 +1437,16 @@
         ...(evening ? [{ id: "demo3", title: "明日の資料準備サンプル", completed: false, isTomorrow: true }] : [])
       ],
       news: [
-        { source: "NHK", title: "右上の歯車アイコンからGASのURLと合言葉を登録すると実データに切り替わります", url: "#" },
+        { source: "NHK 主要", title: "右上の歯車アイコンからGASのURLと合言葉を登録すると実データに切り替わります", url: "#" },
         { source: "Yahoo!", title: "入力した設定は端末のlocalStorageにのみ保存されます", url: "#" }
       ],
       anniversaries: ["正月事始め・煤払い・松迎え", "ビタミンの日", "美容室の日", "双子の日", "南極の日"],
       sentoClosed: ["千寿温泉", "みどり温泉", "湯処あべの橋"],
       media: [
-        { time: "22:00", station: "TBSラジオ", title: "武田砂鉄のプレ金ナイト" },
-        { time: "25:00", station: "NHK FM", title: "ラジオ深夜便" }
+        { time: "08:00", isNextDay: false, station: "NHK-FM", title: "音楽の泉" },
+        { time: "14:00", isNextDay: false, station: "TBSラジオ", title: "こねくと" },
+        { time: "22:00", isNextDay: false, station: "TBSラジオ", title: "武田砂鉄のプレ金ナイト" },
+        { time: "01:00", isNextDay: true,  station: "NHK FM", title: "ラジオ深夜便" }
       ]
     };
   }
