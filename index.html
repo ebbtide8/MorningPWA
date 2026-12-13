@@ -244,7 +244,7 @@
     }
 
     /* =========================================
-       1. 運行情報（border-left 削除）
+       1. 運行情報（border-left なし）
        ========================================= */
     .transit-card {
       padding: 9px 15px;
@@ -358,7 +358,6 @@
       display: none;
     }
 
-    /* 洗濯指数：プレートなし、通常フォント1行表示 */
     .laundry-inline {
       font-size: 0.84rem;
       font-weight: 400;
@@ -446,26 +445,38 @@
       flex-shrink: 0;
     }
 
-    /* ToDo チェックリスト */
-    .todo-item {
-      cursor: pointer;
+    /* ToDo チェックリスト（飾りのチェックボックス＋Google Tasks へ別ウィンドウ遷移） */
+    .todo-link {
+      display: flex !important;
+      align-items: baseline;
+      gap: 8px;
+      width: 100%;
+      color: var(--text-main);
+      text-decoration: none;
     }
-    .todo-item input[type="checkbox"] {
+
+    .todo-link:hover .todo-text {
+      color: var(--accent-sky);
+    }
+
+    .todo-checkbox-deco {
       appearance: none;
       width: 14px;
       height: 14px;
       border: 1.5px solid var(--accent-sky);
       border-radius: 3.5px;
       background: #ffffff;
-      cursor: pointer;
       position: relative;
       top: 2px;
       flex-shrink: 0;
+      pointer-events: none; /* 手動チェック不可（飾り） */
     }
-    .todo-item input[type="checkbox"]:checked {
+
+    .todo-checkbox-deco:checked {
       background: var(--accent-sky);
     }
-    .todo-item input[type="checkbox"]:checked::after {
+
+    .todo-checkbox-deco:checked::after {
       content: "";
       position: absolute;
       left: 3.5px;
@@ -476,14 +487,14 @@
       border-width: 0 1.6px 1.6px 0;
       transform: rotate(45deg);
     }
-    .todo-item.completed span {
+
+    .todo-link.is-completed .todo-text {
       text-decoration: line-through;
       color: var(--text-muted);
     }
 
     /* =========================================
        6. 今日は何の日 ＆ 7. 今日の銭湯定休日
-       （プレートなし・通常文字・, 区切り連続表示・最大35文字目安・両端揃え・ニュースと同じ行間）
        ========================================= */
     .inline-flow-text {
       font-size: 0.83rem;
@@ -673,7 +684,7 @@
       </div>
     </section>
 
-    <!-- 4. 今日の予定（タスクより上に配置 / 18時以降は今日の予定／明日の予定） -->
+    <!-- 3. 今日の予定（複数カレンダー統合 / 18時以降は今日の予定／明日の予定） -->
     <section class="card span-7">
       <div class="card-header">
         <h2 class="card-title">
@@ -686,7 +697,7 @@
       </ul>
     </section>
 
-    <!-- 3. 今日のタスク（予定より下に配置 / 18時以降は今日のタスク／明日のタスク） -->
+    <!-- 4. 今日のタスク（Google Tasks 連携・クリックで別ウィンドウ遷移） -->
     <section class="card span-5">
       <div class="card-header">
         <h2 class="card-title">
@@ -779,24 +790,17 @@
 <script>
   const STORAGE_KEYS = {
     AUTH_CONFIG: "morning_briefing_auth_v1",
-    GAS_CACHE: "morning_briefing_gas_v2",
-    WEATHER_CACHE: "morning_briefing_weather_v2",
-    TODO_CHECKED: "morning_briefing_todo_checked_v1"
+    GAS_CACHE: "morning_briefing_gas_v3",
+    WEATHER_CACHE: "morning_briefing_weather_v2"
   };
 
   const FALLBACK_COORDS = { lat: 34.6937, lon: 135.5023, fallbackCity: "大阪府 大阪市（既定値）" };
 
-  /**
-   * 18:00〜23:59 の間は true（夜間モード）を返す
-   */
   function isEveningMode(date = new Date()) {
     const h = date.getHours();
     return h >= 18 && h < 24;
   }
 
-  /**
-   * 指定文字数（デフォルト35文字）を超える場合は「…」で省略する
-   */
   function truncateText(str, maxLen = 35) {
     if (!str) return "";
     const chars = Array.from(String(str));
@@ -821,15 +825,6 @@
       updateSectionTitlesByTime();
       initDashboard(true);
     });
-
-    document.getElementById("tasks-list").addEventListener("click", (e) => {
-      const li = e.target.closest(".todo-item");
-      if (!li) return;
-      const cb = li.querySelector("input[type='checkbox']");
-      if (e.target !== cb) cb.checked = !cb.checked;
-      li.classList.toggle("completed", cb.checked);
-      saveTodoCheckState(li.dataset.taskId, cb.checked);
-    });
   });
 
   function renderHeaderDate() {
@@ -839,9 +834,6 @@
     dateEl.innerHTML = `${now.getMonth() + 1}月${now.getDate()}日<span>${days[now.getDay()]}</span>`;
   }
 
-  /**
-   * 18:00〜24:00 の間はカード見出しを自動的に「明日」「今日／明日」へ切替
-   */
   function updateSectionTitlesByTime() {
     const evening = isEveningMode();
     document.getElementById("weather-card-title").textContent =
@@ -983,14 +975,16 @@
       transitStatusEl.innerHTML = `<span class="status-dot"></span><span>${escapeHtml(data.transit.statusText || "平常運転")}</span>`;
     }
 
-    // 4. 今日の予定（18時以降は今日／明日両方表示）
+    // 3. 今日の予定（複数カレンダー統合）
     const eventsEl = document.getElementById("events-list");
     if (data.events && data.events.length > 0) {
       eventsEl.innerHTML = data.events.map(ev => {
         const dayBadge = (evening && ev.isTomorrow) ? `<span class="day-badge">明日</span>` : "";
+        const calBadge = ev.label ? `<span class="station-badge">${escapeHtml(ev.label)}</span>` : "";
         return `<li>
           ${dayBadge}
           <span class="time-badge num">${escapeHtml(ev.time || "終日")}</span>
+          ${calBadge}
           <span>${escapeHtml(ev.title)}</span>
         </li>`;
       }).join("");
@@ -998,18 +992,18 @@
       eventsEl.innerHTML = `<li class="empty-msg">${evening ? "今日・明日の予定はありません" : "本日の予定はありません"}</li>`;
     }
 
-    // 3. 今日のタスク（18時以降は今日／明日両方表示）
+    // 4. 今日のタスク（飾りチェックボックス＋実際のGoogle Tasks状態を反映＋クリックで別ウィンドウ遷移）
     const tasksEl = document.getElementById("tasks-list");
-    const checkedMap = getTodoCheckState();
     if (data.tasks && data.tasks.length > 0) {
-      tasksEl.innerHTML = data.tasks.map((task, idx) => {
-        const id = String(task.id || idx);
-        const isChecked = Boolean(checkedMap[id]);
+      tasksEl.innerHTML = data.tasks.map(task => {
+        const isCompleted = Boolean(task.completed);
         const dayBadge = (evening && task.isTomorrow) ? `<span class="day-badge">明日</span>` : "";
-        return `<li class="todo-item ${isChecked ? "completed" : ""}" data-task-id="${escapeHtml(id)}">
-          <input type="checkbox" ${isChecked ? "checked" : ""}>
-          ${dayBadge}
-          <span>${escapeHtml(task.title)}</span>
+        return `<li>
+          <a href="https://tasks.google.com/tasks/" target="_blank" rel="noopener noreferrer" class="todo-link ${isCompleted ? "is-completed" : ""}">
+            <input type="checkbox" class="todo-checkbox-deco" ${isCompleted ? "checked" : ""} disabled tabindex="-1" aria-hidden="true">
+            ${dayBadge}
+            <span class="todo-text">${escapeHtml(task.title)}</span>
+          </a>
         </li>`;
       }).join("");
     } else {
@@ -1032,7 +1026,7 @@
       newsEl.innerHTML = `<li class="empty-msg">ニュースを取得できませんでした</li>`;
     }
 
-    // 6. 今日は何の日（通常文字・, 区切り連続表示・最大35文字目安・両端揃え）
+    // 6. 今日は何の日
     const anniContainer = document.getElementById("anniversary-container");
     if (data.anniversaries && data.anniversaries.length > 0) {
       const names = data.anniversaries.map(a => (typeof a === "string" ? a : a.name)).filter(Boolean);
@@ -1041,7 +1035,7 @@
       anniContainer.innerHTML = `<p class="empty-msg">記念日データなし</p>`;
     }
 
-    // 7. 今日の銭湯定休日（通常文字・, 区切り連続表示・最大35文字目安・両端揃え）
+    // 7. 今日の銭湯定休日
     const sentoContainer = document.getElementById("sento-container");
     if (data.sentoClosed && data.sentoClosed.length > 0) {
       sentoContainer.innerHTML = `<p class="inline-flow-text">${escapeHtml(data.sentoClosed.join(", "))}</p>`;
@@ -1074,7 +1068,7 @@
 
     const now = new Date();
     const evening = isEveningMode(now);
-    const targetDayIndex = evening ? 1 : 0; // 0=今日, 1=明日
+    const targetDayIndex = evening ? 1 : 0;
 
     const cachedRaw = localStorage.getItem(STORAGE_KEYS.WEATHER_CACHE);
     if (cachedRaw) {
@@ -1117,7 +1111,6 @@
 
       if (!data.current || !data.daily) throw new Error("気象データの形式が不正です");
 
-      // 明日（index 1）の日中平均湿度を hourly（24〜47時目、特に昼間9〜18時＝index 33〜42）から算出
       let targetHumidity = data.current.relative_humidity_2m;
       if (evening && data.hourly && Array.isArray(data.hourly.relative_humidity_2m)) {
         const daySlice = data.hourly.relative_humidity_2m.slice(33, 43);
@@ -1129,12 +1122,8 @@
       const maxTemp = Math.round(data.daily.temperature_2m_max[targetDayIndex]);
       const minTemp = Math.round(data.daily.temperature_2m_min[targetDayIndex]);
       const precipProb = data.daily.precipitation_probability_max[targetDayIndex];
-      const weatherCode = evening
-        ? data.daily.weather_code[1]
-        : data.current.weather_code;
-      const windSpeed = evening
-        ? data.daily.wind_speed_10m_max[1]
-        : data.current.wind_speed_10m;
+      const weatherCode = evening ? data.daily.weather_code[1] : data.current.weather_code;
+      const windSpeed = evening ? data.daily.wind_speed_10m_max[1] : data.current.wind_speed_10m;
       const mainTemp = evening ? maxTemp : Math.round(data.current.temperature_2m);
 
       const weatherPayload = {
@@ -1278,36 +1267,18 @@
     }[m]));
   }
 
-  function getTodoCheckState() {
-    try {
-      const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.TODO_CHECKED) || "{}");
-      if (raw.date && isSameDay(new Date(raw.date), new Date())) {
-        return raw.checked || {};
-      }
-    } catch {}
-    return {};
-  }
-
-  function saveTodoCheckState(taskId, isChecked) {
-    const current = getTodoCheckState();
-    current[taskId] = isChecked;
-    localStorage.setItem(STORAGE_KEYS.TODO_CHECKED, JSON.stringify({
-      date: new Date().toISOString(),
-      checked: current
-    }));
-  }
-
   function getDemoGasData(evening) {
     return {
       transit: { route: "大阪メトロ 谷町線 ・ JR大阪環状線", isDelayed: false, statusText: "すべて平常運転（遅れなし）" },
       events: [
-        { time: "終日", title: "在宅勤務", isTomorrow: false },
-        { time: "14:00", title: "定例オンラインミーティング", isTomorrow: false },
-        ...(evening ? [{ time: "10:00", title: "明日の打ち合わせサンプル", isTomorrow: true }] : [])
+        { label: "", time: "終日", title: "在宅勤務", isTomorrow: false },
+        { label: "", time: "14:00", title: "定例オンラインミーティング", isTomorrow: false },
+        ...(evening ? [{ label: "", time: "10:00", title: "明日の打ち合わせサンプル", isTomorrow: true }] : [])
       ],
       tasks: [
-        { id: "demo1", title: "見積データの最終確認", isTomorrow: false },
-        ...(evening ? [{ id: "demo2", title: "明日の資料準備サンプル", isTomorrow: true }] : [])
+        { id: "demo1", title: "見積データの最終確認", completed: true, isTomorrow: false },
+        { id: "demo2", title: "日用品の買い出し", completed: false, isTomorrow: false },
+        ...(evening ? [{ id: "demo3", title: "明日の資料準備サンプル", completed: false, isTomorrow: true }] : [])
       ],
       news: [
         { source: "NHK", title: "右上の歯車アイコンからGASのURLと合言葉を登録すると実データに切り替わります", url: "#" },
