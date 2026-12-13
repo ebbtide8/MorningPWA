@@ -1,15 +1,19 @@
 {
-  "name": "勤務リマインダー PWA",
-  "short_name": "勤務通知",
+  "name": "Morning Information",
+  "short_name": "Morning Info",
+  "description": "毎朝の天気・洗濯指数・運行情報・予定・ニュースを一画面に集約するダッシュボード",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#0b1120",
-  "theme_color": "#0f172a",
+  "orientation": "any",
+  "background_color": "#e0f2fe",
+  "theme_color": "#e0f2fe",
   "icons": [
     {
       "src": "./icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
       "src": "./icon-512.png",

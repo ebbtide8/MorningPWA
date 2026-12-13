@@ -3,304 +3,1326 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>勤務リマインダー PWA</title>
+  <meta name="theme-color" content="#e0f2fe">
+  <title>Morning Information</title>
   <link rel="manifest" href="./manifest.json">
-  <meta name="theme-color" content="#0f172a">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
   <style>
+    /* =========================================
+       カラー＆質感定義（朝の澄んだ空・半透明ガラス風）
+       ========================================= */
     :root {
-      --bg: #0b1120;
-      --surface: #1e293b;
-      --surface-sub: #0f172a;
-      --border: #334155;
-      --text: #f8fafc;
-      --text-muted: #94a3b8;
-      --accent: #38bdf8;
-      --primary: #2563eb;
-      --primary-hover: #1d4ed8;
-      --danger: #dc2626;
-      --success: #10b981;
+      --bg-sky: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 45%, #fdf2f8 100%);
+      
+      --glass-bg: rgba(255, 255, 255, 0.74);
+      --glass-bg-sub: rgba(255, 255, 255, 0.58);
+      --glass-border: rgba(255, 255, 255, 0.88);
+      --glass-shadow: 0 6px 18px -4px rgba(14, 116, 144, 0.07), 0 2px 5px -1px rgba(14, 116, 144, 0.04);
+
+      --text-main: #1e293b;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      --accent-sky: #0284c7;
+      --accent-sky-soft: rgba(2, 132, 199, 0.1);
+
+      --accent-green: #059669;
+      --accent-green-soft: rgba(16, 185, 129, 0.12);
+      --accent-green-border: rgba(16, 185, 129, 0.35);
+
+      --accent-pink: #db2777;
+      --accent-pink-soft: rgba(244, 114, 182, 0.13);
+      --accent-pink-border: rgba(244, 114, 182, 0.35);
+
+      --accent-alert: #dc2626;
+      --accent-alert-soft: rgba(254, 226, 226, 0.85);
     }
 
-    * { box-sizing: border-box; }
-    body {
+    /* =========================================
+       ベースレイアウト＆タイポグラフィ（高密度・コンパクト調整）
+       ========================================= */
+    * {
+      box-sizing: border-box;
       margin: 0;
-      padding: 20px 16px 40px;
-      font-family: "Noto Sans JP", -apple-system, BlinkMacSystemFont, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.6;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+      background: var(--bg-sky);
+      background-attachment: fixed;
+      color: var(--text-main);
+      line-height: 1.4;
+      letter-spacing: 0.015em;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    .num {
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
     }
 
     .container {
-      max-width: 560px;
+      max-width: 1120px;
       margin: 0 auto;
+      padding: 14px 14px 28px;
     }
 
-    header {
+    /* =========================================
+       ヘッダー（コンパクト化）
+       ========================================= */
+    .app-header {
       display: flex;
       justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 12px;
+      padding: 0 2px 8px;
+      border-bottom: 1px solid rgba(2, 132, 199, 0.15);
+    }
+
+    .header-subtitle {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--accent-sky);
+      font-weight: 600;
+      margin-bottom: 1px;
+    }
+
+    .header-date {
+      font-size: 1.3rem;
+      font-weight: 600;
+      color: var(--text-main);
+      letter-spacing: 0.03em;
+      line-height: 1.2;
+    }
+
+    .header-date span {
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--accent-pink);
+      margin-left: 6px;
+    }
+
+    .header-meta {
+      display: flex;
       align-items: center;
-      margin-bottom: 18px;
+      gap: 6px;
+      font-size: 0.74rem;
+      color: var(--text-muted);
     }
-    header h1 {
-      font-size: 1.2rem;
-      margin: 0;
-      font-weight: 700;
+
+    .sync-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-right: 2px;
     }
-    .badge-os {
-      font-size: 0.75rem;
-      padding: 3px 10px;
+
+    .sync-badge.is-loading::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: var(--accent-sky);
+      animation: pulse 1.2s infinite ease-in-out;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.3; transform: scale(0.85); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+
+    .btn-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--glass-border);
+      color: var(--accent-sky);
+      padding: 4px 10px;
       border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--accent);
+      cursor: pointer;
+      font-size: 0.75rem;
+      font-weight: 600;
+      box-shadow: 0 2px 5px rgba(2, 132, 199, 0.05);
+      transition: all 0.2s ease;
+    }
+
+    .btn-pill:hover {
+      background: #ffffff;
+    }
+
+    .btn-pill:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-icon-only {
+      padding: 4px 8px;
+      color: var(--text-secondary);
+    }
+
+    /* 通知バナー */
+    .stale-banner {
+      display: none;
+      margin-bottom: 10px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: var(--accent-pink-soft);
+      border: 1px solid var(--accent-pink-border);
+      color: var(--accent-pink);
+      font-size: 0.76rem;
+      font-weight: 500;
+    }
+
+    /* =========================================
+       CSS Grid ダッシュボード構造
+       ========================================= */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 12px;
     }
 
     .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 16px;
-    }
-    .card h2 {
-      font-size: 0.95rem;
-      margin: 0 0 10px 0;
-      color: var(--accent);
-      font-weight: 700;
-    }
-
-    label {
-      display: block;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      margin-bottom: 4px;
-    }
-    input[type="text"],
-    input[type="password"],
-    input[type="url"] {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--surface-sub);
-      color: var(--text);
-      font-size: 0.9rem;
-      margin-bottom: 12px;
-      font-family: inherit;
-    }
-    input:focus {
-      outline: none;
-      border-color: var(--accent);
-    }
-
-    .btn-row {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: 13px;
+      padding: 12px 15px;
+      box-shadow: var(--glass-shadow);
       display: flex;
-      flex-wrap: wrap;
+      flex-direction: column;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
       gap: 8px;
     }
-    button {
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 10px 14px;
-      font-size: 0.88rem;
-      font-weight: 500;
-      cursor: pointer;
-      font-family: inherit;
-      transition: background 0.15s;
-    }
-    button:hover { background: var(--primary-hover); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    button.secondary { background: #475569; }
-    button.secondary:hover { background: #334155; }
-    button.danger { background: var(--danger); }
-    button.danger:hover { background: #b91c1c; }
 
-    .status-grid {
-      display: grid;
-      grid-template-columns: 110px 1fr;
-      gap: 6px 10px;
-      font-size: 0.85rem;
-    }
-    .status-label { color: var(--text-muted); }
-    .status-val { font-weight: 500; }
-
-    .tag {
-      display: inline-block;
-      padding: 1px 8px;
-      border-radius: 6px;
+    .card-title {
       font-size: 0.78rem;
-      background: #0284c7;
-      color: #fff;
-      margin-right: 4px;
-    }
-    .tag.off { background: #64748b; }
-
-    #log {
-      background: #020617;
-      border: 1px solid var(--border);
-      color: #a7f3d0;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 0.78rem;
-      padding: 10px;
-      border-radius: 8px;
-      white-space: pre-wrap;
-      max-height: 180px;
-      overflow-y: auto;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
     }
 
-    .hidden { display: none !important; }
-    .error-msg {
-      color: #fca5a5;
-      font-size: 0.83rem;
-      margin-top: 8px;
+    .card-title svg {
+      width: 14px;
+      height: 14px;
+      stroke: var(--accent-sky);
+      stroke-width: 1.8;
+      fill: none;
     }
 
-    /* macOS向け 代替アプリ起動案内モーダル */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(2, 6, 23, 0.82);
+    .span-12 { grid-column: span 12; }
+    .span-7  { grid-column: span 7; }
+    .span-5  { grid-column: span 5; }
+
+    @media (max-width: 768px) {
+      .span-7, .span-5 {
+        grid-column: span 12;
+      }
+      .container {
+        padding: 12px 10px 24px;
+      }
+      .dashboard-grid {
+        gap: 10px;
+      }
+    }
+
+    /* =========================================
+       1. 鉄道運行情報 ＆ 2. 天気・洗濯指数
+       ========================================= */
+    .transit-card {
+      padding: 9px 15px;
+      border-left: 4px solid var(--accent-green);
+      background: linear-gradient(90deg, rgba(236, 253, 245, 0.85) 0%, rgba(255, 255, 255, 0.74) 100%);
+    }
+
+    .transit-card.is-delayed {
+      border-left-color: var(--accent-alert);
+      background: var(--accent-alert-soft);
+    }
+
+    .transit-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .transit-route {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .transit-status {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--accent-green);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: var(--accent-green);
+    }
+
+    .transit-card.is-delayed .transit-status {
+      color: var(--accent-alert);
+    }
+    .transit-card.is-delayed .status-dot {
+      background-color: var(--accent-alert);
+    }
+
+    /* 天気・洗濯指数 */
+    .weather-body {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .weather-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .weather-icon-wrap {
+      width: 42px;
+      height: 42px;
+      border-radius: 11px;
+      background: var(--accent-sky-soft);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      color: var(--accent-sky);
+      flex-shrink: 0;
+    }
+
+    .weather-icon-wrap svg {
+      width: 22px;
+      height: 22px;
+      stroke: currentColor;
+      stroke-width: 1.6;
+      fill: none;
+    }
+
+    .weather-temp {
+      font-size: 1.8rem;
+      font-weight: 300;
+      color: var(--text-main);
+      line-height: 1.05;
+    }
+
+    .weather-temp small {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-left: 2px;
+    }
+
+    .weather-detail {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .weather-notice {
+      font-size: 0.72rem;
+      color: var(--accent-pink);
+      margin-top: 2px;
+      display: none;
+    }
+
+    .laundry-box {
+      background: var(--accent-green-soft);
+      border: 1px solid var(--accent-green-border);
+      border-radius: 10px;
+      padding: 8px 13px;
+      min-width: 185px;
+      transition: background 0.2s, border-color 0.2s;
+    }
+
+    .laundry-label {
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      color: var(--accent-green);
+      margin-bottom: 1px;
+    }
+
+    .laundry-value {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    /* =========================================
+       3. 今日のタスク ＆ 4. 今日の予定
+       ========================================= */
+    .item-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .item-list li {
+      padding: 6px 10px;
+      background: var(--glass-bg-sub);
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      border-radius: 8px;
+      font-size: 0.84rem;
+      line-height: 1.35;
+      display: flex;
+      align-items: baseline;
+      gap: 9px;
+    }
+
+    .empty-msg {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      padding: 3px 2px;
+    }
+
+    .time-badge {
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--accent-sky);
+      min-width: 40px;
+    }
+
+    /* ToDo チェックリスト */
+    .todo-item {
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    .todo-item:hover {
+      background: rgba(255, 255, 255, 0.88);
+    }
+    .todo-item input[type="checkbox"] {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border: 1.5px solid var(--accent-sky);
+      border-radius: 3.5px;
+      background: #ffffff;
+      cursor: pointer;
+      position: relative;
+      top: 2px;
+      flex-shrink: 0;
+    }
+    .todo-item input[type="checkbox"]:checked {
+      background: var(--accent-sky);
+    }
+    .todo-item input[type="checkbox"]:checked::after {
+      content: "";
+      position: absolute;
+      left: 3.5px;
+      top: 0.5px;
+      width: 3.5px;
+      height: 7px;
+      border: solid #ffffff;
+      border-width: 0 1.6px 1.6px 0;
+      transform: rotate(45deg);
+    }
+    .todo-item.completed span {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    /* =========================================
+       5. おもなニュース ＆ 6. 今日は何の日
+       ========================================= */
+    .news-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .news-list li {
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .news-list li:last-child {
+      border-bottom: none;
+    }
+
+    .news-list a {
+      color: var(--text-main);
+      text-decoration: none;
+      font-size: 0.83rem;
+      line-height: 1.38;
+      display: block;
+      padding: 6px 2px;
+      transition: color 0.15s ease;
+    }
+
+    .news-list a:hover {
+      color: var(--accent-sky);
+    }
+
+    .anniversary-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+      background: var(--glass-bg-sub);
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+    .tag.highlight {
+      background: var(--accent-pink-soft);
+      color: var(--accent-pink);
+      border-color: var(--accent-pink-border);
+      font-weight: 600;
+    }
+
+    /* =========================================
+       7. 銭湯定休日 ＆ 8. TV・ラジオ番組
+       ========================================= */
+    .sento-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .sento-badge {
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--accent-pink-soft);
+      color: var(--accent-pink);
+      border: 1px solid var(--accent-pink-border);
+    }
+
+    .sento-open-msg {
+      font-size: 0.82rem;
+      color: var(--accent-green);
+      font-weight: 500;
+      padding: 3px 0;
+    }
+
+    .media-station {
+      font-size: 0.7rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: var(--accent-sky-soft);
+      color: var(--accent-sky);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* =========================================
+       初期設定・認証トークン入力モーダル
+       ========================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.35);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
       z-index: 100;
     }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
     .modal-box {
-      background: var(--surface);
-      border: 2px solid var(--accent);
-      border-radius: 14px;
-      padding: 22px 20px;
-      max-width: 420px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #ffffff;
+      border-radius: 16px;
+      padding: 20px;
+      max-width: 440px;
       width: 100%;
-      text-align: center;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.15);
     }
-    .modal-box h3 {
-      margin: 0 0 10px;
-      font-size: 1.15rem;
-      color: var(--accent);
-    }
-    .modal-target {
-      font-size: 1.35rem;
+
+    .modal-title {
+      font-size: 1rem;
       font-weight: 700;
-      background: var(--surface-sub);
-      border: 1px solid var(--border);
-      padding: 12px;
-      border-radius: 8px;
-      margin: 12px 0;
-      color: #fff;
+      color: var(--text-main);
+      margin-bottom: 6px;
     }
-    .modal-note {
+
+    .modal-desc {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 14px;
+      line-height: 1.45;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
       font-size: 0.85rem;
-      color: var(--text-muted);
-      margin-bottom: 16px;
+      color: var(--text-main);
+      background: #f8fafc;
+    }
+
+    .form-group input:focus {
+      outline: none;
+      border-color: var(--accent-sky);
+      background: #ffffff;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .btn-primary {
+      background: var(--accent-sky);
+      color: #ffffff;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      background: #f1f5f9;
+      color: var(--text-secondary);
+      border: none;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <h1>勤務リマインダー</h1>
-      <span id="os-badge" class="badge-os">OS判定中</span>
-    </header>
 
-    <!-- ① 認証ロック画面（未認証時はここだけ表示） -->
-    <section id="auth-section" class="card">
-      <h2>セキュリティ認証</h2>
-      <p style="font-size:0.84rem; color:var(--text-muted); margin-top:0;">
-        GASのウェブアプリURLと、初回セットアップ時に発行されたパスワードを入力してください。
-      </p>
-      <label for="gas-url-input">GAS ウェブアプリ URL</label>
-      <input type="url" id="gas-url-input" placeholder="https://script.google.com/macros/s/.../exec" required>
+<div class="container">
+  <!-- ヘッダー -->
+  <header class="app-header">
+    <div>
+      <div class="header-subtitle">Morning Briefing</div>
+      <h1 class="header-date num" id="current-date">--月--日<span>---</span></h1>
+    </div>
+    <div class="header-meta">
+      <span class="sync-badge num" id="sync-status">準備中</span>
+      <button class="btn-pill" id="refresh-btn" title="最新情報を取得">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg>
+        更新
+      </button>
+      <button class="btn-pill btn-icon-only" id="settings-btn" title="接続設定（GAS URL・合言葉）">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
 
-      <label for="password-input">パスワード</label>
-      <input type="password" id="password-input" placeholder="GASで発行されたパスワード" required>
+  <div class="stale-banner" id="stale-banner">
+    前回のデータを表示しています。最新の予定とニュースを取得中です...
+  </div>
 
-      <div class="btn-row">
-        <button id="login-btn">認証してロック解除</button>
+  <main class="dashboard-grid">
+
+    <!-- 1. 運行情報 -->
+    <section class="card span-12 transit-card" id="transit-card">
+      <div class="transit-row">
+        <div class="transit-route">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="16" rx="2"/><path d="M4 11h16"/><path d="M12 3v8"/><path d="m8 19-2 3"/><path d="m18 22-2-3"/><path d="M8 15h.01"/><path d="M16 15h.01"/></svg>
+          <span id="transit-route-name">通勤路線 運行状況</span>
+        </div>
+        <div class="transit-status" id="transit-status">
+          <span class="status-dot"></span>
+          <span>確認中...</span>
+        </div>
       </div>
-      <div id="auth-error" class="error-msg hidden"></div>
     </section>
 
-    <!-- ② メイン画面（認証通過後のみ表示） -->
-    <main id="app-section" class="hidden">
-      <!-- 本日の判定ステータス -->
-      <section class="card">
-        <h2>本日の判定ステータス（GAS連携）</h2>
-        <div class="status-grid" id="today-status">
-          <div class="status-label">日付</div><div class="status-val" id="st-date">-</div>
-          <div class="status-label">勤務区分</div><div class="status-val" id="st-work">-</div>
-          <div class="status-label">休暇・半休</div><div class="status-val" id="st-off">-</div>
-          <div class="status-label">有効トリガー</div><div class="status-val" id="st-triggers">-</div>
-        </div>
-        <div class="btn-row" style="margin-top:12px;">
-          <button class="secondary" id="refresh-status-btn">最新状態を再取得</button>
-        </div>
-      </section>
-
-      <!-- Push通知・端末登録 -->
-      <section class="card">
-        <h2>Web Push 通知設定</h2>
-        <div class="status-grid" style="margin-bottom:12px;">
-          <div class="status-label">PWA起動</div><div class="status-val" id="st-standalone">-</div>
-          <div class="status-label">通知権限</div><div class="status-val" id="st-perm">-</div>
-          <div class="status-label">Push購読</div><div class="status-val" id="st-sub">未確認</div>
-        </div>
-
-        <label for="device-label-input">端末識別名（スプシ「購読端末」シートに記録）</label>
-        <input type="text" id="device-label-input" placeholder="例: MacBook Pro / Pixel 6a">
-
-        <div class="btn-row">
-          <button id="subscribe-btn">この端末で通知を有効化</button>
-          <button class="danger" id="unsubscribe-btn">通知購読を解除</button>
-        </div>
-      </section>
-
-      <!-- 動作テスト -->
-      <section class="card">
-        <h2>同期テスト送信（全登録端末へ即時Push）</h2>
-        <label for="test-msg-input">テストメッセージ</label>
-        <input type="text" id="test-msg-input" value="出勤簿を記入してください">
-
-        <label for="test-target-input">対象アプリ / URL</label>
-        <input type="text" id="test-target-input" value="Excel" placeholder="https://... または Excel / Word">
-
-        <div class="btn-row">
-          <button id="test-push-btn">テスト通知を送信</button>
-        </div>
-      </section>
-
-      <!-- ログ & ログアウト -->
-      <section class="card">
-        <h2>実行ログ</h2>
-        <div id="log">起動完了</div>
-        <div class="btn-row" style="margin-top:12px;">
-          <button class="secondary" id="logout-btn">ロック（認証情報を端末から削除）</button>
-        </div>
-      </section>
-    </main>
-  </div>
-
-  <!-- macOS用 代替メッセージモーダル -->
-  <div id="app-prompt-modal" class="modal-backdrop hidden">
-    <div class="modal-box">
-      <h3>アプリケーション起動案内</h3>
-      <div id="modal-message" style="font-size:0.95rem; margin-bottom:6px;"></div>
-      <div class="modal-target" id="modal-target-name">Excel</div>
-      <div class="modal-note">
-        上記のアプリケーションを手動で開いて作業を行ってください。
+    <!-- 2. 今日の天気・洗濯指数 -->
+    <section class="card span-12">
+      <div class="card-header">
+        <h2 class="card-title">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          今日の天気・洗濯指数
+        </h2>
+        <span class="weather-detail" id="weather-location">現在地を取得中</span>
       </div>
-      <button id="modal-close-btn">確認して閉じる</button>
+      <div class="weather-body">
+        <div class="weather-main">
+          <div class="weather-icon-wrap" id="weather-icon">
+            <svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+          </div>
+          <div>
+            <div class="weather-temp num" id="weather-temp">--<small>°C</small></div>
+            <div class="weather-detail num" id="weather-detail">取得中...</div>
+            <div class="weather-notice" id="weather-notice"></div>
+          </div>
+        </div>
+        <div class="laundry-box" id="laundry-box">
+          <div class="laundry-label">LAUNDRY INDEX / 洗濯指数</div>
+          <div class="laundry-value" id="laundry-index">算出中...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 今日のタスク -->
+    <section class="card span-5">
+      <div class="card-header">
+        <h2 class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          今日のタスク
+        </h2>
+      </div>
+      <ul class="item-list" id="tasks-list">
+        <li class="empty-msg">読み込み中...</li>
+      </ul>
+    </section>
+
+    <!-- 4. 今日の予定 -->
+    <section class="card span-7">
+      <div class="card-header">
+        <h2 class="card-title">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+          今日の予定
+        </h2>
+      </div>
+      <ul class="item-list" id="events-list">
+        <li class="empty-msg">読み込み中...</li>
+      </ul>
+    </section>
+
+    <!-- 5. おもなニュース -->
+    <section class="card span-7">
+      <div class="card-header">
+        <h2 class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
+          おもなニュース
+        </h2>
+      </div>
+      <ul class="news-list" id="news-list">
+        <li class="empty-msg">読み込み中...</li>
+      </ul>
+    </section>
+
+    <!-- 6. 今日は何の日 -->
+    <section class="card span-5">
+      <div class="card-header">
+        <h2 class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          今日は何の日
+        </h2>
+      </div>
+      <div class="anniversary-tags" id="anniversary-tags">
+        <span class="empty-msg">読み込み中...</span>
+      </div>
+    </section>
+
+    <!-- 7. 本日の銭湯定休日 -->
+    <section class="card span-5">
+      <div class="card-header">
+        <h2 class="card-title">
+          <svg viewBox="0 0 24 24"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M16 3v3a2 2 0 0 0 2 2h3"/><path d="M12 3v5"/><path d="M4 14h16v4a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-4Z"/></svg>
+          本日の銭湯定休日
+        </h2>
+      </div>
+      <div id="sento-container">
+        <p class="empty-msg">読み込み中...</p>
+      </div>
+    </section>
+
+    <!-- 8. 今日のTV・ラジオ番組 -->
+    <section class="card span-7">
+      <div class="card-header">
+        <h2 class="card-title">
+          <svg viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="15" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>
+          今日のTV・ラジオ番組
+        </h2>
+      </div>
+      <ul class="item-list" id="media-list">
+        <li class="empty-msg">読み込み中...</li>
+      </ul>
+    </section>
+
+  </main>
+</div>
+
+<!-- 初期設定モーダル -->
+<div class="modal-backdrop" id="settings-modal">
+  <div class="modal-box">
+    <h2 class="modal-title">GAS 接続設定</h2>
+    <p class="modal-desc">
+      入力したURLと合言葉はこの端末のブラウザ（localStorage）にのみ保存され、GitHub等の外部には送信されません。
+    </p>
+    <div class="form-group">
+      <label for="input-gas-url">GAS ウェブアプリ URL（.../exec）</label>
+      <input type="url" id="input-gas-url" placeholder="https://script.google.com/macros/s/.../exec">
+    </div>
+    <div class="form-group">
+      <label for="input-secret-token">秘密の合言葉（SECRET_TOKEN）</label>
+      <input type="password" id="input-secret-token" placeholder="GAS側で設定した英数字の合言葉">
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-secondary" id="modal-cancel-btn">閉じる</button>
+      <button type="button" class="btn-primary" id="modal-save-btn">保存して再取得</button>
     </div>
   </div>
+</div>
 
-  <script src="./app.js"></script>
+<script>
+  const STORAGE_KEYS = {
+    AUTH_CONFIG: "morning_briefing_auth_v1",
+    GAS_CACHE: "morning_briefing_gas_v1",
+    WEATHER_CACHE: "morning_briefing_weather_v1",
+    TODO_CHECKED: "morning_briefing_todo_checked_v1"
+  };
+
+  const FALLBACK_COORDS = { lat: 34.6937, lon: 135.5023, fallbackCity: "大阪府 大阪市（既定値）" };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    renderHeaderDate();
+    registerServiceWorker();
+    setupSettingsModal();
+
+    const auth = getAuthConfig();
+    if (!auth.gasUrl || !auth.token) {
+      openSettingsModal();
+    }
+
+    initDashboard(false);
+
+    document.getElementById("refresh-btn").addEventListener("click", () => {
+      initDashboard(true);
+    });
+
+    document.getElementById("tasks-list").addEventListener("click", (e) => {
+      const li = e.target.closest(".todo-item");
+      if (!li) return;
+      const cb = li.querySelector("input[type='checkbox']");
+      if (e.target !== cb) cb.checked = !cb.checked;
+      li.classList.toggle("completed", cb.checked);
+      saveTodoCheckState(li.dataset.taskId, cb.checked);
+    });
+  });
+
+  function renderHeaderDate() {
+    const now = new Date();
+    const days = ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"];
+    const dateEl = document.getElementById("current-date");
+    dateEl.innerHTML = `${now.getMonth() + 1}月${now.getDate()}日<span>${days[now.getDay()]}</span>`;
+  }
+
+  function registerServiceWorker() {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(err => {
+        console.warn("Service Worker registration skipped:", err);
+      });
+    }
+  }
+
+  function getAuthConfig() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEYS.AUTH_CONFIG) || "{}");
+    } catch {
+      return {};
+    }
+  }
+
+  function setupSettingsModal() {
+    const modal = document.getElementById("settings-modal");
+    const urlInput = document.getElementById("input-gas-url");
+    const tokenInput = document.getElementById("input-secret-token");
+
+    document.getElementById("settings-btn").addEventListener("click", openSettingsModal);
+    document.getElementById("modal-cancel-btn").addEventListener("click", () => {
+      modal.classList.remove("is-open");
+    });
+
+    document.getElementById("modal-save-btn").addEventListener("click", () => {
+      const gasUrl = urlInput.value.trim();
+      const token = tokenInput.value.trim();
+      localStorage.setItem(STORAGE_KEYS.AUTH_CONFIG, JSON.stringify({ gasUrl, token }));
+      modal.classList.remove("is-open");
+      initDashboard(true);
+    });
+  }
+
+  function openSettingsModal() {
+    const auth = getAuthConfig();
+    document.getElementById("input-gas-url").value = auth.gasUrl || "";
+    document.getElementById("input-secret-token").value = auth.token || "";
+    document.getElementById("settings-modal").classList.add("is-open");
+  }
+
+  async function initDashboard(forceRefresh = false) {
+    const refreshBtn = document.getElementById("refresh-btn");
+    refreshBtn.disabled = true;
+
+    await Promise.all([
+      loadWeatherSection(forceRefresh),
+      loadGasSection(forceRefresh)
+    ]);
+
+    refreshBtn.disabled = false;
+  }
+
+  async function loadGasSection(forceRefresh = false) {
+    const statusEl = document.getElementById("sync-status");
+    const staleBanner = document.getElementById("stale-banner");
+    const now = new Date();
+    const auth = getAuthConfig();
+
+    const cachedRaw = localStorage.getItem(STORAGE_KEYS.GAS_CACHE);
+    if (cachedRaw) {
+      try {
+        const cached = JSON.parse(cachedRaw);
+        const isToday = isSameDay(new Date(cached.savedAt), now);
+        renderGasData(cached.data);
+        staleBanner.style.display = isToday ? "none" : "block";
+      } catch (e) {
+        console.warn("GASキャッシュ復元失敗:", e);
+      }
+    }
+
+    if (!auth.gasUrl || !auth.token) {
+      if (!cachedRaw) renderGasData(getDemoGasData());
+      statusEl.textContent = "未設定（デモ表示）";
+      staleBanner.style.display = "none";
+      return;
+    }
+
+    statusEl.textContent = "同期中";
+    statusEl.classList.add("is-loading");
+
+    try {
+      const requestUrl = new URL(auth.gasUrl);
+      requestUrl.searchParams.set("token", auth.token);
+      if (forceRefresh) requestUrl.searchParams.set("refresh", "1");
+
+      const response = await fetch(requestUrl.toString());
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const freshData = await response.json();
+
+      if (freshData.error === "Unauthorized") {
+        statusEl.textContent = "合言葉が一致しません";
+        staleBanner.style.display = "none";
+        return;
+      }
+
+      renderGasData(freshData);
+      staleBanner.style.display = "none";
+
+      localStorage.setItem(STORAGE_KEYS.GAS_CACHE, JSON.stringify({
+        savedAt: now.toISOString(),
+        data: freshData
+      }));
+
+      const timeStr = now.toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
+      statusEl.textContent = `更新 ${timeStr}`;
+    } catch (err) {
+      console.error("GAS取得エラー:", err);
+      statusEl.textContent = cachedRaw ? "キャッシュ表示中" : "GAS接続エラー";
+    } finally {
+      statusEl.classList.remove("is-loading");
+    }
+  }
+
+  function renderGasData(data) {
+    if (!data) return;
+
+    // 1. 運行情報
+    const transitCard = document.getElementById("transit-card");
+    const routeNameEl = document.getElementById("transit-route-name");
+    const transitStatusEl = document.getElementById("transit-status");
+    if (data.transit) {
+      routeNameEl.textContent = data.transit.route || "通勤路線 運行状況";
+      const isDelayed = Boolean(data.transit.isDelayed);
+      transitCard.classList.toggle("is-delayed", isDelayed);
+      transitStatusEl.innerHTML = `<span class="status-dot"></span><span>${escapeHtml(data.transit.statusText || "平常運転")}</span>`;
+    }
+
+    // 3. 今日のタスク
+    const tasksEl = document.getElementById("tasks-list");
+    const checkedMap = getTodoCheckState();
+    if (data.tasks && data.tasks.length > 0) {
+      tasksEl.innerHTML = data.tasks.map((task, idx) => {
+        const id = String(task.id || idx);
+        const isChecked = Boolean(checkedMap[id]);
+        return `<li class="todo-item ${isChecked ? "completed" : ""}" data-task-id="${escapeHtml(id)}">
+          <input type="checkbox" ${isChecked ? "checked" : ""}>
+          <span>${escapeHtml(task.title)}</span>
+        </li>`;
+      }).join("");
+    } else {
+      tasksEl.innerHTML = `<li class="empty-msg">本日のタスクはありません</li>`;
+    }
+
+    // 4. 今日の予定
+    const eventsEl = document.getElementById("events-list");
+    if (data.events && data.events.length > 0) {
+      eventsEl.innerHTML = data.events.map(ev =>
+        `<li><span class="time-badge num">${escapeHtml(ev.time || "終日")}</span><span>${escapeHtml(ev.title)}</span></li>`
+      ).join("");
+    } else {
+      eventsEl.innerHTML = `<li class="empty-msg">本日の予定はありません</li>`;
+    }
+
+    // 5. おもなニュース
+    const newsEl = document.getElementById("news-list");
+    if (data.news && data.news.length > 0) {
+      newsEl.innerHTML = data.news.map(item =>
+        `<li>
+          <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">
+            ${item.source ? `<span class="media-station" style="margin-right:6px;">${escapeHtml(item.source)}</span>` : ""}
+            ${escapeHtml(item.title)}
+          </a>
+        </li>`
+      ).join("");
+    } else {
+      newsEl.innerHTML = `<li class="empty-msg">ニュースを取得できませんでした</li>`;
+    }
+
+    // 6. 今日は何の日
+    const anniEl = document.getElementById("anniversary-tags");
+    if (data.anniversaries && data.anniversaries.length > 0) {
+      anniEl.innerHTML = data.anniversaries.map(a => {
+        const label = typeof a === "string" ? a : a.name;
+        const isHighlight = typeof a === "object" && a.highlight;
+        return `<span class="tag ${isHighlight ? "highlight" : ""}">${escapeHtml(label)}</span>`;
+      }).join("");
+    } else {
+      anniEl.innerHTML = `<span class="empty-msg">記念日データなし</span>`;
+    }
+
+    // 7. 本日の銭湯定休日
+    const sentoContainer = document.getElementById("sento-container");
+    if (data.sentoClosed && data.sentoClosed.length > 0) {
+      const badges = data.sentoClosed.map(name =>
+        `<span class="sento-badge">${escapeHtml(name)}</span>`
+      ).join("");
+      sentoContainer.innerHTML = `<div class="sento-list">${badges}</div>`;
+    } else {
+      sentoContainer.innerHTML = `<p class="sento-open-msg">登録されている銭湯はすべて営業日です</p>`;
+    }
+
+    // 8. 今日のTV・ラジオ番組
+    const mediaEl = document.getElementById("media-list");
+    if (data.media && data.media.length > 0) {
+      mediaEl.innerHTML = data.media.map(m =>
+        `<li>
+          <span class="time-badge num">${escapeHtml(m.time)}</span>
+          ${m.station ? `<span class="media-station">${escapeHtml(m.station)}</span>` : ""}
+          <span>${escapeHtml(m.title)}</span>
+        </li>`
+      ).join("");
+    } else {
+      mediaEl.innerHTML = `<li class="empty-msg">本日登録されている番組はありません</li>`;
+    }
+  }
+
+  async function loadWeatherSection(forceRefresh = false) {
+    const noticeEl = document.getElementById("weather-notice");
+    noticeEl.style.display = "none";
+
+    const cachedRaw = localStorage.getItem(STORAGE_KEYS.WEATHER_CACHE);
+    if (cachedRaw) {
+      try {
+        const cached = JSON.parse(cachedRaw);
+        renderWeatherUI(cached.data);
+        const ageMinutes = (Date.now() - new Date(cached.savedAt).getTime()) / 60000;
+        if (!forceRefresh && ageMinutes < 60 && isSameDay(new Date(cached.savedAt), new Date())) {
+          return;
+        }
+      } catch (e) {
+        console.warn("天気キャッシュ復元失敗:", e);
+      }
+    }
+
+    const locResult = await getCurrentCoordinatesWithReason();
+    if (locResult.reason) {
+      noticeEl.textContent = `※ ${locResult.reason}（既定地域の天気を表示）`;
+      noticeEl.style.display = "block";
+    }
+
+    const cityName = locResult.isFallback
+      ? FALLBACK_COORDS.fallbackCity
+      : await fetchCityName(locResult.lat, locResult.lon);
+
+    const apiUrl = new URL("https://api.open-meteo.com/v1/forecast");
+    apiUrl.searchParams.set("latitude", locResult.lat);
+    apiUrl.searchParams.set("longitude", locResult.lon);
+    apiUrl.searchParams.set("current", "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m");
+    apiUrl.searchParams.set("daily", "temperature_2m_max,temperature_2m_min,precipitation_probability_max");
+    apiUrl.searchParams.set("timezone", "Asia/Tokyo");
+    apiUrl.searchParams.set("forecast_days", "1");
+
+    try {
+      const res = await fetch(apiUrl.toString());
+      if (!res.ok) {
+        throw new Error(`Open-Meteo APIがエラーを返しました (HTTP ${res.status})`);
+      }
+      const data = await res.json();
+
+      if (!data.current || !data.daily) {
+        throw new Error("気象データの形式が不正です");
+      }
+
+      const weatherPayload = {
+        cityName,
+        temp: Math.round(data.current.temperature_2m),
+        humidity: data.current.relative_humidity_2m,
+        windSpeed: data.current.wind_speed_10m,
+        weatherCode: data.current.weather_code,
+        maxTemp: Math.round(data.daily.temperature_2m_max[0]),
+        minTemp: Math.round(data.daily.temperature_2m_min[0]),
+        precipProb: data.daily.precipitation_probability_max[0]
+      };
+
+      renderWeatherUI(weatherPayload);
+
+      localStorage.setItem(STORAGE_KEYS.WEATHER_CACHE, JSON.stringify({
+        savedAt: new Date().toISOString(),
+        data: weatherPayload
+      }));
+    } catch (err) {
+      console.error("天気取得エラー:", err);
+      const reasonMsg = !navigator.onLine
+        ? "インターネットに接続されていません（オフライン）"
+        : err.message || "通信エラーが発生しました";
+      document.getElementById("weather-detail").textContent = `天気取得失敗: ${reasonMsg}`;
+      document.getElementById("laundry-index").textContent = "判定不可";
+    }
+  }
+
+  function renderWeatherUI(w) {
+    document.getElementById("weather-location").textContent = w.cityName;
+    document.getElementById("weather-temp").innerHTML = `${w.temp}<small>°C</small>`;
+    document.getElementById("weather-detail").textContent =
+      `最高 ${w.maxTemp}°C / 最低 ${w.minTemp}°C ・ 降水確率 ${w.precipProb}% ・ 湿度 ${w.humidity}%`;
+    document.getElementById("weather-icon").innerHTML = getWeatherSvg(w.weatherCode);
+
+    const laundry = calculateLaundryIndex({
+      weatherCode: w.weatherCode,
+      precipProb: w.precipProb,
+      temp: w.maxTemp,
+      humidity: w.humidity,
+      windSpeed: w.windSpeed
+    });
+
+    const laundryEl = document.getElementById("laundry-index");
+    const laundryBox = document.getElementById("laundry-box");
+    laundryEl.textContent = laundry.label;
+
+    laundryBox.style.background = laundry.isGood ? "var(--accent-green-soft)" : "var(--accent-pink-soft)";
+    laundryBox.style.borderColor = laundry.isGood ? "var(--accent-green-border)" : "var(--accent-pink-border)";
+    laundryBox.querySelector(".laundry-label").style.color = laundry.isGood ? "var(--accent-green)" : "var(--accent-pink)";
+  }
+
+  function getCurrentCoordinatesWithReason() {
+    return new Promise((resolve) => {
+      if (!window.isSecureContext) {
+        resolve({
+          ...FALLBACK_COORDS,
+          isFallback: true,
+          reason: "HTTPS接続ではないため位置情報APIがブロックされました"
+        });
+        return;
+      }
+
+      if (!("geolocation" in navigator)) {
+        resolve({
+          ...FALLBACK_COORDS,
+          isFallback: true,
+          reason: "お使いのブラウザは位置情報取得に対応していません"
+        });
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => resolve({
+          lat: Number(pos.coords.latitude.toFixed(4)),
+          lon: Number(pos.coords.longitude.toFixed(4)),
+          isFallback: false,
+          reason: null
+        }),
+        (err) => {
+          let reason = "位置情報を取得できませんでした";
+          if (err.code === 1) {
+            reason = "ブラウザまたはOSで位置情報の利用が許可されていません";
+          } else if (err.code === 2) {
+            reason = "電波状況などにより現在地を特定できませんでした";
+          } else if (err.code === 3) {
+            reason = "現在地の測位がタイムアウトしました";
+          }
+          resolve({
+            ...FALLBACK_COORDS,
+            isFallback: true,
+            reason
+          });
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 1800000 }
+      );
+    });
+  }
+
+  async function fetchCityName(lat, lon) {
+    try {
+      const url = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=ja`;
+      const res = await fetch(url);
+      const data = await res.json();
+      const pref = data.principalSubdivision || "";
+      const city = data.city || data.locality || "";
+      return `${pref} ${city}`.trim() || "現在地";
+    } catch {
+      return "現在地";
+    }
+  }
+
+  function calculateLaundryIndex({ weatherCode, precipProb, temp, humidity, windSpeed }) {
+    if (weatherCode >= 51 || precipProb >= 50) {
+      return { label: "部屋干し推奨（雨の心配あり）", isGood: false };
+    }
+    if (precipProb >= 30) {
+      return { label: "空模様に注意（急な雨に警戒）", isGood: false };
+    }
+    let score = 0;
+    if (weatherCode <= 1) score += 40;
+    else if (weatherCode <= 3) score += 25;
+
+    if (humidity <= 50) score += 30;
+    else if (humidity <= 65) score += 20;
+    else score += 10;
+
+    if (temp >= 20) score += 20;
+    else if (temp >= 12) score += 15;
+    else score += 5;
+
+    if (windSpeed >= 10) score += 10;
+
+    if (score >= 75) return { label: "大変よく乾く・外干し日和", isGood: true };
+    if (score >= 55) return { label: "よく乾く・外干しOK", isGood: true };
+    return { label: "やや乾きにくい（厚手は注意）", isGood: true };
+  }
+
+  function getWeatherSvg(code) {
+    if (code <= 1) {
+      return `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>`;
+    }
+    if (code <= 48) {
+      return `<svg viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`;
+    }
+    return `<svg viewBox="0 0 24 24"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>`;
+  }
+
+  function isSameDay(d1, d2) {
+    return d1.getFullYear() === d2.getFullYear() &&
+           d1.getMonth() === d2.getMonth() &&
+           d1.getDate() === d2.getDate();
+  }
+
+  function escapeHtml(str) {
+    if (str == null) return "";
+    return String(str).replace(/[&<>"']/g, m => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[m]));
+  }
+
+  function getTodoCheckState() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.TODO_CHECKED) || "{}");
+      if (raw.date && isSameDay(new Date(raw.date), new Date())) {
+        return raw.checked || {};
+      }
+    } catch {}
+    return {};
+  }
+
+  function saveTodoCheckState(taskId, isChecked) {
+    const current = getTodoCheckState();
+    current[taskId] = isChecked;
+    localStorage.setItem(STORAGE_KEYS.TODO_CHECKED, JSON.stringify({
+      date: new Date().toISOString(),
+      checked: current
+    }));
+  }
+
+  function getDemoGasData() {
+    return {
+      transit: { route: "大阪メトロ 谷町線 ・ JR大阪環状線", isDelayed: false, statusText: "すべて平常運転（遅れなし）" },
+      tasks: [
+        { id: "demo1", title: "見積データの最終確認" },
+        { id: "demo2", title: "日用品の買い出し" }
+      ],
+      events: [
+        { time: "終日", title: "在宅勤務" },
+        { time: "14:00", title: "定例オンラインミーティング" }
+      ],
+      news: [
+        { source: "NHK", title: "右上の歯車アイコンからGASのURLと合言葉を登録すると実データに切り替わります", url: "#" },
+        { source: "Yahoo!", title: "入力した設定は端末のlocalStorageにのみ保存されます", url: "#" }
+      ],
+      anniversaries: [
+        { name: "将棋の日", highlight: true },
+        { name: "蓮根の日", highlight: false },
+        { name: "ドラフト記念日", highlight: false }
+      ],
+      sentoClosed: ["駒川温泉"],
+      media: [
+        { time: "22:00", station: "TBSラジオ", title: "武田砂鉄のプレ金ナイト" },
+        { time: "25:00", station: "NHK FM", title: "ラジオ深夜便" }
+      ]
+    };
+  }
+</script>
+
 </body>
 </html>
