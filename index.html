@@ -3,14 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#e0f2fe">
+  <meta name="theme-color" content="#e0f2fe" id="meta-theme-color">
   <title>Morning Information</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png">
+  <script>
+    // 18:00〜翌4:59 の間は描画前に即時ダークモードを適用して画面のチラつきを防ぐ
+    (function () {
+      const h = new Date().getHours();
+      if (h >= 18 || h < 5) {
+        document.documentElement.classList.add("dark-mode");
+        const meta = document.getElementById("meta-theme-color");
+        if (meta) meta.setAttribute("content", "#0f172a");
+      }
+    })();
+  </script>
   <style>
     /* =========================================
-       カラー＆質感定義（朝の澄んだ空・半透明ガラス風）
+       カラー＆質感定義（ライトモード：朝の澄んだ空）
        ========================================= */
     :root {
       --bg-sky: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 45%, #fdf2f8 100%);
@@ -36,6 +47,59 @@
 
       --accent-alert: #dc2626;
       --accent-alert-soft: rgba(254, 226, 226, 0.85);
+
+      --divider-color: rgba(148, 163, 184, 0.2);
+      --header-border: rgba(2, 132, 199, 0.15);
+      --pill-bg: rgba(255, 255, 255, 0.74);
+      --pill-hover-bg: #ffffff;
+      --tab-bg: rgba(255, 255, 255, 0.55);
+      --tab-border: rgba(2, 132, 199, 0.18);
+      --transit-bg: linear-gradient(90deg, rgba(236, 253, 245, 0.85) 0%, rgba(255, 255, 255, 0.74) 100%);
+      --checkbox-bg: #ffffff;
+      --modal-bg: rgba(255, 255, 255, 0.96);
+      --input-bg: #f8fafc;
+      --input-border: #cbd5e1;
+    }
+
+    /* =========================================
+       ダークモード定義（18:00〜5:00 自動適用）
+       ========================================= */
+    html.dark-mode {
+      --bg-sky: linear-gradient(135deg, #0b1120 0%, #0f172a 50%, #17152b 100%);
+
+      --glass-bg: rgba(30, 41, 59, 0.78);
+      --glass-bg-sub: rgba(15, 23, 42, 0.55);
+      --glass-border: rgba(148, 163, 184, 0.16);
+      --glass-shadow: 0 8px 22px -4px rgba(0, 0, 0, 0.4), 0 2px 6px -1px rgba(0, 0, 0, 0.28);
+
+      --text-main: #f1f5f9;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+
+      --accent-sky: #38bdf8;
+      --accent-sky-soft: rgba(56, 189, 248, 0.16);
+
+      --accent-green: #34d399;
+      --accent-green-soft: rgba(52, 211, 153, 0.14);
+
+      --accent-pink: #f472b6;
+      --accent-pink-soft: rgba(244, 114, 182, 0.16);
+      --accent-pink-border: rgba(244, 114, 182, 0.35);
+
+      --accent-alert: #f87171;
+      --accent-alert-soft: rgba(127, 29, 29, 0.65);
+
+      --divider-color: rgba(148, 163, 184, 0.14);
+      --header-border: rgba(56, 189, 248, 0.2);
+      --pill-bg: rgba(30, 41, 59, 0.85);
+      --pill-hover-bg: rgba(51, 65, 85, 0.95);
+      --tab-bg: rgba(15, 23, 42, 0.55);
+      --tab-border: rgba(56, 189, 248, 0.25);
+      --transit-bg: linear-gradient(90deg, rgba(6, 78, 59, 0.45) 0%, rgba(30, 41, 59, 0.8) 100%);
+      --checkbox-bg: #0f172a;
+      --modal-bg: rgba(30, 41, 59, 0.98);
+      --input-bg: #0f172a;
+      --input-border: #334155;
     }
 
     /* =========================================
@@ -67,11 +131,11 @@
     .container {
       max-width: 1120px;
       margin: 0 auto;
-      padding: 14px 14px 28px;
+      padding: 14px 14px 20px;
     }
 
     /* =========================================
-       ヘッダー
+       ヘッダー（西暦・和暦・曜日・祝日／大安／節気表示対応）
        ========================================= */
     .app-header {
       display: flex;
@@ -79,7 +143,8 @@
       align-items: flex-end;
       margin-bottom: 12px;
       padding: 0 2px 8px;
-      border-bottom: 1px solid rgba(2, 132, 199, 0.15);
+      border-bottom: 1px solid var(--header-border);
+      gap: 8px;
     }
 
     .header-subtitle {
@@ -88,7 +153,16 @@
       letter-spacing: 0.14em;
       color: var(--accent-sky);
       font-weight: 600;
-      margin-bottom: 1px;
+      margin-bottom: 2px;
+    }
+
+    .header-year {
+      font-size: 0.84rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      letter-spacing: 0.02em;
+      margin-bottom: 2px;
+      line-height: 1.25;
     }
 
     .header-date {
@@ -96,13 +170,23 @@
       font-weight: 600;
       color: var(--text-main);
       letter-spacing: 0.03em;
-      line-height: 1.2;
+      line-height: 1.25;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
     }
 
-    .header-date span {
+    .header-date .header-weekday {
       font-size: 0.88rem;
       font-weight: 500;
       color: var(--accent-pink);
+      margin-left: 6px;
+    }
+
+    .header-date .header-koyomi {
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text-secondary);
       margin-left: 6px;
     }
 
@@ -112,6 +196,7 @@
       gap: 6px;
       font-size: 0.74rem;
       color: var(--text-muted);
+      flex-shrink: 0;
     }
 
     .sync-badge {
@@ -139,7 +224,7 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      background: var(--glass-bg);
+      background: var(--pill-bg);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
       border: 1px solid var(--glass-border);
@@ -154,7 +239,7 @@
     }
 
     .btn-pill:hover {
-      background: #ffffff;
+      background: var(--pill-hover-bg);
     }
 
     .btn-pill:disabled {
@@ -238,8 +323,8 @@
 
     .tab-btn {
       appearance: none;
-      border: 1px solid rgba(2, 132, 199, 0.18);
-      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid var(--tab-border);
+      background: var(--tab-bg);
       color: var(--text-secondary);
       font-family: inherit;
       font-size: 0.7rem;
@@ -252,7 +337,7 @@
     }
 
     .tab-btn:hover {
-      background: #ffffff;
+      background: var(--pill-hover-bg);
       color: var(--accent-sky);
     }
 
@@ -260,6 +345,10 @@
       background: var(--accent-sky);
       border-color: var(--accent-sky);
       color: #ffffff;
+    }
+
+    html.dark-mode .tab-btn.is-active {
+      color: #0f172a;
     }
 
     .span-12 { grid-column: span 12; }
@@ -271,7 +360,7 @@
         grid-column: span 12;
       }
       .container {
-        padding: 12px 10px 24px;
+        padding: 12px 10px 18px;
       }
       .dashboard-grid {
         gap: 10px;
@@ -283,7 +372,7 @@
        ========================================= */
     .transit-card {
       padding: 9px 15px;
-      background: linear-gradient(90deg, rgba(236, 253, 245, 0.85) 0%, rgba(255, 255, 255, 0.74) 100%);
+      background: var(--transit-bg);
     }
 
     .transit-card.is-delayed {
@@ -420,7 +509,7 @@
     }
 
     .unified-list li {
-      border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+      border-bottom: 1px solid var(--divider-color);
       padding: 6px 2px;
       font-size: 0.83rem;
       line-height: 1.42;
@@ -500,7 +589,7 @@
       height: 14px;
       border: 1.5px solid var(--accent-sky);
       border-radius: 3.5px;
-      background: #ffffff;
+      background: var(--checkbox-bg);
       position: relative;
       top: 2px;
       flex-shrink: 0;
@@ -518,7 +607,7 @@
       top: 0.5px;
       width: 3.5px;
       height: 7px;
-      border: solid #ffffff;
+      border: solid var(--checkbox-bg);
       border-width: 0 1.6px 1.6px 0;
       transform: rotate(45deg);
     }
@@ -551,12 +640,24 @@
     }
 
     /* =========================================
+       フッター（バージョン表記）
+       ========================================= */
+    .app-footer {
+      margin-top: 18px;
+      text-align: center;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      opacity: 0.8;
+    }
+
+    /* =========================================
        初期設定・認証トークン入力モーダル
        ========================================= */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.35);
+      background: rgba(15, 23, 42, 0.45);
       backdrop-filter: blur(6px);
       -webkit-backdrop-filter: blur(6px);
       display: none;
@@ -571,13 +672,13 @@
     }
 
     .modal-box {
-      background: rgba(255, 255, 255, 0.96);
-      border: 1px solid #ffffff;
+      background: var(--modal-bg);
+      border: 1px solid var(--glass-border);
       border-radius: 16px;
       padding: 20px;
       max-width: 440px;
       width: 100%;
-      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.15);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
     }
 
     .modal-title {
@@ -609,17 +710,16 @@
     .form-group input {
       width: 100%;
       padding: 8px 10px;
-      border: 1px solid #cbd5e1;
+      border: 1px solid var(--input-border);
       border-radius: 8px;
       font-size: 0.85rem;
       color: var(--text-main);
-      background: #f8fafc;
+      background: var(--input-bg);
     }
 
     .form-group input:focus {
       outline: none;
       border-color: var(--accent-sky);
-      background: #ffffff;
     }
 
     .modal-actions {
@@ -640,10 +740,14 @@
       cursor: pointer;
     }
 
+    html.dark-mode .btn-primary {
+      color: #0f172a;
+    }
+
     .btn-secondary {
-      background: #f1f5f9;
+      background: var(--glass-bg-sub);
       color: var(--text-secondary);
-      border: none;
+      border: 1px solid var(--glass-border);
       padding: 8px 12px;
       border-radius: 8px;
       font-size: 0.82rem;
@@ -659,7 +763,8 @@
   <header class="app-header">
     <div>
       <div class="header-subtitle">Morning Briefing</div>
-      <h1 class="header-date num" id="current-date">--月--日<span>---</span></h1>
+      <div class="header-year num" id="current-year">----年（令和--年）</div>
+      <h1 class="header-date num" id="current-date">--月--日<span class="header-weekday">---</span></h1>
     </div>
     <div class="header-meta">
       <span class="sync-badge num" id="sync-status">準備中</span>
@@ -719,7 +824,7 @@
       </div>
     </section>
 
-    <!-- 3. 今日の予定（複数カレンダー統合 / 18時以降は今日の予定／明日の予定） -->
+    <!-- 3. 今日の予定（複数カレンダー統合 / 最大30文字・以降…） -->
     <section class="card span-7">
       <div class="card-header">
         <h2 class="card-title">
@@ -732,7 +837,7 @@
       </ul>
     </section>
 
-    <!-- 4. 今日のタスク（Google Tasks 連携・クリックで別ウィンドウ遷移） -->
+    <!-- 4. 今日のタスク（Google Tasks 連携・最大30文字・以降…） -->
     <section class="card span-5">
       <div class="card-header">
         <h2 class="card-title">
@@ -745,7 +850,7 @@
       </ul>
     </section>
 
-    <!-- 5. おもなニュース（source ごとにタブ切り替え・最大35文字・以降…） -->
+    <!-- 5. おもなニュース（source ごとにタブ切り替え・最大30文字・以降…） -->
     <section class="card span-7">
       <div class="card-header">
         <h2 class="card-title">
@@ -759,7 +864,7 @@
       </ul>
     </section>
 
-    <!-- 6. 今日は何の日（通常文字・, 区切り連続表示・最大35文字目安・両端揃え） -->
+    <!-- 6. 今日は何の日（通常文字・, 区切り連続表示） -->
     <section class="card span-5">
       <div class="card-header">
         <h2 class="card-title">
@@ -772,7 +877,7 @@
       </div>
     </section>
 
-    <!-- 7. 今日の銭湯定休日（通常文字・, 区切り連続表示・最大35文字目安・両端揃え） -->
+    <!-- 7. 今日の銭湯定休日（通常文字・, 区切り連続表示） -->
     <section class="card span-5">
       <div class="card-header">
         <h2 class="card-title">
@@ -785,7 +890,7 @@
       </div>
     </section>
 
-    <!-- 8. 今日のTV・ラジオ番組（午前/午後/夜/深夜 4区分タブ切り替え・最大35文字・以降…） -->
+    <!-- 8. 今日のTV・ラジオ番組（午前/午後/夜/深夜 4区分タブ切り替え・最大30文字・以降…） -->
     <section class="card span-7">
       <div class="card-header">
         <h2 class="card-title">
@@ -800,6 +905,8 @@
     </section>
 
   </main>
+
+  <footer class="app-footer num">v2.2.0</footer>
 </div>
 
 <!-- 初期設定モーダル -->
@@ -827,25 +934,31 @@
 <script>
   const STORAGE_KEYS = {
     AUTH_CONFIG: "morning_briefing_auth_v1",
-    GAS_CACHE: "morning_briefing_gas_v4",
+    GAS_CACHE: "morning_briefing_gas_v220",
     WEATHER_CACHE: "morning_briefing_weather_v2"
   };
 
   const FALLBACK_COORDS = { lat: 34.6937, lon: 135.5023, fallbackCity: "大阪府 大阪市（既定値）" };
+  const MAX_ITEM_CHARS = 30;
 
-  // タブ状態管理
   let currentNewsItems = [];
   let selectedNewsSource = "";
   let currentMediaItems = [];
   let selectedMediaSlot = getDefaultMediaSlot();
 
   /**
-   * 現在時刻に応じたデフォルトの番組時間帯区分を返す
-   * ・5:00〜11:59  -> morning（午前）
-   * ・12:00〜17:59 -> afternoon（午後）
-   * ・18:00〜23:59 -> night（夜）
-   * ・0:00〜4:59   -> midnight（深夜）
+   * 18:00〜翌4:59 の間はダークモードを適用
    */
+  function applyDarkModeByTime(date = new Date()) {
+    const h = date.getHours();
+    const isDark = h >= 18 || h < 5;
+    document.documentElement.classList.toggle("dark-mode", isDark);
+    const meta = document.getElementById("meta-theme-color");
+    if (meta) {
+      meta.setAttribute("content", isDark ? "#0f172a" : "#e0f2fe");
+    }
+  }
+
   function getDefaultMediaSlot(date = new Date()) {
     const h = date.getHours();
     if (h >= 5 && h < 12) return "morning";
@@ -854,9 +967,6 @@
     return "midnight";
   }
 
-  /**
-   * 番組の開始時刻から4区分のスロットキーを判定
-   */
   function classifyMediaTimeSlot(m) {
     if (m.isAllDay || !m.time || m.time === "放送") return "all";
     const parts = String(m.time).split(":");
@@ -875,7 +985,7 @@
     return h >= 18 && h < 24;
   }
 
-  function truncateText(str, maxLen = 35) {
+  function truncateText(str, maxLen = MAX_ITEM_CHARS) {
     if (!str) return "";
     const chars = Array.from(String(str));
     if (chars.length <= maxLen) return String(str);
@@ -883,6 +993,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", () => {
+    applyDarkModeByTime();
     renderHeaderDate();
     updateSectionTitlesByTime();
     registerServiceWorker();
@@ -896,16 +1007,45 @@
     initDashboard(false);
 
     document.getElementById("refresh-btn").addEventListener("click", () => {
+      applyDarkModeByTime();
+      renderHeaderDate();
       updateSectionTitlesByTime();
       initDashboard(true);
     });
   });
 
-  function renderHeaderDate() {
+  /**
+   * 西暦・和暦（令和X年）・月日・曜日・［祝日名／大安／節気］を描画
+   */
+  function renderHeaderDate(dayMeta = null) {
     const now = new Date();
     const days = ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"];
+
+    // 西暦・和暦
+    const westernYear = now.getFullYear();
+    let warekiStr = "";
+    try {
+      const jpYearFmt = new Intl.DateTimeFormat("ja-JP-u-ca-japanese", { era: "long", year: "numeric" });
+      warekiStr = `（${jpYearFmt.format(now)}）`;
+    } catch {
+      const reiwaYear = westernYear - 2018;
+      warekiStr = reiwaYear >= 1 ? `（令和${reiwaYear === 1 ? "元" : reiwaYear}年）` : "";
+    }
+
+    const yearEl = document.getElementById("current-year");
+    yearEl.textContent = `${westernYear}年${warekiStr}`;
+
+    // 祝日／大安／二十四節気・雑節
+    let koyomiHtml = "";
+    if (dayMeta) {
+      const parts = [dayMeta.holiday, dayMeta.rokuyo, dayMeta.sekki].filter(Boolean);
+      if (parts.length > 0) {
+        koyomiHtml = `<span class="header-koyomi">［${escapeHtml(parts.join("／"))}］</span>`;
+      }
+    }
+
     const dateEl = document.getElementById("current-date");
-    dateEl.innerHTML = `${now.getMonth() + 1}月${now.getDate()}日<span>${days[now.getDay()]}</span>`;
+    dateEl.innerHTML = `${now.getMonth() + 1}月${now.getDate()}日<span class="header-weekday">${days[now.getDay()]}</span>${koyomiHtml}`;
   }
 
   function updateSectionTitlesByTime() {
@@ -1038,6 +1178,9 @@
   function renderGasData(data, evening = isEveningMode()) {
     if (!data) return;
 
+    // 0. ヘッダー暦情報（祝日／大安／二十四節気・雑節）
+    renderHeaderDate(data.dayMeta || null);
+
     // 1. 運行情報
     const transitCard = document.getElementById("transit-card");
     const routeNameEl = document.getElementById("transit-route-name");
@@ -1049,34 +1192,36 @@
       transitStatusEl.innerHTML = `<span class="status-dot"></span><span>${escapeHtml(data.transit.statusText || "平常運転")}</span>`;
     }
 
-    // 3. 今日の予定
+    // 3. 今日の予定（最大30文字・以降…）
     const eventsEl = document.getElementById("events-list");
     if (data.events && data.events.length > 0) {
       eventsEl.innerHTML = data.events.map(ev => {
         const dayBadge = (evening && ev.isTomorrow) ? `<span class="day-badge">明日</span>` : "";
         const calBadge = ev.label ? `<span class="station-badge">${escapeHtml(ev.label)}</span>` : "";
+        const shortTitle = truncateText(ev.title, MAX_ITEM_CHARS);
         return `<li>
           ${dayBadge}
           <span class="time-badge num">${escapeHtml(ev.time || "終日")}</span>
           ${calBadge}
-          <span>${escapeHtml(ev.title)}</span>
+          <span title="${escapeHtml(ev.title)}">${escapeHtml(shortTitle)}</span>
         </li>`;
       }).join("");
     } else {
       eventsEl.innerHTML = `<li class="empty-msg">${evening ? "今日・明日の予定はありません" : "本日の予定はありません"}</li>`;
     }
 
-    // 4. 今日のタスク
+    // 4. 今日のタスク（最大30文字・以降…）
     const tasksEl = document.getElementById("tasks-list");
     if (data.tasks && data.tasks.length > 0) {
       tasksEl.innerHTML = data.tasks.map(task => {
         const isCompleted = Boolean(task.completed);
         const dayBadge = (evening && task.isTomorrow) ? `<span class="day-badge">明日</span>` : "";
+        const shortTitle = truncateText(task.title, MAX_ITEM_CHARS);
         return `<li>
-          <a href="https://tasks.google.com/tasks/" target="_blank" rel="noopener noreferrer" class="todo-link ${isCompleted ? "is-completed" : ""}">
+          <a href="https://tasks.google.com/tasks/" target="_blank" rel="noopener noreferrer" class="todo-link ${isCompleted ? "is-completed" : ""}" title="${escapeHtml(task.title)}">
             <input type="checkbox" class="todo-checkbox-deco" ${isCompleted ? "checked" : ""} disabled tabindex="-1" aria-hidden="true">
             ${dayBadge}
-            <span class="todo-text">${escapeHtml(task.title)}</span>
+            <span class="todo-text">${escapeHtml(shortTitle)}</span>
           </a>
         </li>`;
       }).join("");
@@ -1084,7 +1229,7 @@
       tasksEl.innerHTML = `<li class="empty-msg">${evening ? "今日・明日のタスクはありません" : "本日のタスクはありません"}</li>`;
     }
 
-    // 5. おもなニュース（source ごとにタブ切り替え）
+    // 5. おもなニュース（source ごとにタブ切り替え・最大30文字・以降…）
     renderNewsWithTabs(data.news || []);
 
     // 6. 今日は何の日
@@ -1104,12 +1249,12 @@
       sentoContainer.innerHTML = `<p class="sento-open-msg">登録されている銭湯はすべて営業日です</p>`;
     }
 
-    // 8. 今日のTV・ラジオ番組（午前/午後/夜/深夜 4区分タブ切り替え）
+    // 8. 今日のTV・ラジオ番組（午前/午後/夜/深夜 4区分タブ切り替え・最大30文字・以降…）
     renderMediaWithTabs(data.media || []);
   }
 
   /* =========================================================
-     5. おもなニュース タブ描画・切り替え
+     5. おもなニュース タブ描画・切り替え（最大30文字）
      ========================================================= */
   function renderNewsWithTabs(newsItems) {
     currentNewsItems = newsItems;
@@ -1122,7 +1267,6 @@
       return;
     }
 
-    // ユニークな source 一覧を登場順に抽出
     const sources = [];
     newsItems.forEach(item => {
       const src = (item.source || "その他").trim();
@@ -1152,7 +1296,7 @@
     }
 
     listEl.innerHTML = filtered.map(item => {
-      const shortTitle = truncateText(item.title, 35);
+      const shortTitle = truncateText(item.title, MAX_ITEM_CHARS);
       return `<li>
         <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" title="${escapeHtml(item.title)}">
           ${escapeHtml(shortTitle)}
@@ -1162,7 +1306,7 @@
   }
 
   /* =========================================================
-     8. 今日のTV・ラジオ番組 4区分タブ描画・切り替え
+     8. 今日のTV・ラジオ番組 4区分タブ描画・切り替え（最大30文字）
      ========================================================= */
   function renderMediaWithTabs(mediaItems) {
     currentMediaItems = mediaItems;
@@ -1206,7 +1350,7 @@
     }
 
     listEl.innerHTML = filtered.map(m => {
-      const shortTitle = truncateText(m.title, 35);
+      const shortTitle = truncateText(m.title, MAX_ITEM_CHARS);
       return `<li>
         <span class="time-badge num">${escapeHtml(m.time)}</span>
         ${m.station ? `<span class="station-badge">${escapeHtml(m.station)}</span>` : ""}
@@ -1425,6 +1569,7 @@
 
   function getDemoGasData(evening) {
     return {
+      dayMeta: { holiday: "", rokuyo: "大安", sekki: "" },
       transit: { route: "大阪メトロ 谷町線 ・ JR大阪環状線", isDelayed: false, statusText: "すべて平常運転（遅れなし）" },
       events: [
         { label: "", time: "終日", title: "在宅勤務", isTomorrow: false },
