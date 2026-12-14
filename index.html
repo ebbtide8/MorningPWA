@@ -41,6 +41,8 @@
       --accent-green: #059669;
       --accent-green-soft: rgba(16, 185, 129, 0.12);
 
+      --accent-amber: #d97706;
+
       --accent-pink: #db2777;
       --accent-pink-soft: rgba(244, 114, 182, 0.13);
       --accent-pink-border: rgba(244, 114, 182, 0.35);
@@ -81,6 +83,8 @@
 
       --accent-green: #34d399;
       --accent-green-soft: rgba(52, 211, 153, 0.14);
+
+      --accent-amber: #fbbf24;
 
       --accent-pink: #f472b6;
       --accent-pink-soft: rgba(244, 114, 182, 0.16);
@@ -420,7 +424,7 @@
     }
 
     /* =========================================
-       2. 天気・洗濯指数（プレートなし・通常フォント1行表示）
+       2. 天気・洗濯指数
        ========================================= */
     .weather-body {
       display: flex;
@@ -482,25 +486,47 @@
       display: none;
     }
 
+    .laundry-block {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 2px;
+    }
+
+    @media (max-width: 600px) {
+      .laundry-block {
+        align-items: flex-start;
+      }
+    }
+
     .laundry-inline {
       font-size: 0.84rem;
       font-weight: 400;
       color: var(--text-secondary);
-      white-space: nowrap;
     }
 
     .laundry-inline .laundry-status-good {
       color: var(--accent-green);
-      font-weight: 500;
+      font-weight: 600;
+    }
+
+    .laundry-inline .laundry-status-warn {
+      color: var(--accent-amber);
+      font-weight: 600;
     }
 
     .laundry-inline .laundry-status-bad {
       color: var(--accent-pink);
-      font-weight: 500;
+      font-weight: 600;
+    }
+
+    .laundry-sub {
+      font-size: 0.73rem;
+      color: var(--text-muted);
     }
 
     /* =========================================
-       共通リストスタイル（おもなニュースの行間・余白に統一）
+       共通リストスタイル
        ========================================= */
     .unified-list {
       list-style: none;
@@ -569,7 +595,7 @@
       flex-shrink: 0;
     }
 
-    /* ToDo チェックリスト（飾りのチェックボックス＋Google Tasks へ別ウィンドウ遷移） */
+    /* ToDo チェックリスト */
     .todo-link {
       display: flex !important;
       align-items: baseline;
@@ -818,13 +844,16 @@
             <div class="weather-notice" id="weather-notice"></div>
           </div>
         </div>
-        <div class="laundry-inline">
-          洗濯指数：<span id="laundry-index" class="laundry-status-good">算出中...</span>
+        <div class="laundry-block">
+          <div class="laundry-inline">
+            洗濯指数：<span id="laundry-index" class="laundry-status-good">算出中...</span>
+          </div>
+          <div class="laundry-sub num" id="laundry-sub"></div>
         </div>
       </div>
     </section>
 
-    <!-- 3. 今日の予定（複数カレンダー統合 / 最大30文字・以降…） -->
+    <!-- 3. 今日の予定 -->
     <section class="card span-7">
       <div class="card-header">
         <h2 class="card-title">
@@ -837,7 +866,7 @@
       </ul>
     </section>
 
-    <!-- 4. 今日のタスク（Google Tasks 連携・最大30文字・以降…） -->
+    <!-- 4. 今日のタスク -->
     <section class="card span-5">
       <div class="card-header">
         <h2 class="card-title">
@@ -850,7 +879,7 @@
       </ul>
     </section>
 
-    <!-- 5. おもなニュース（source ごとにタブ切り替え・最大30文字・以降…） -->
+    <!-- 5. おもなニュース -->
     <section class="card span-7">
       <div class="card-header">
         <h2 class="card-title">
@@ -864,7 +893,7 @@
       </ul>
     </section>
 
-    <!-- 6. 今日は何の日（通常文字・, 区切り連続表示） -->
+    <!-- 6. 今日は何の日 -->
     <section class="card span-5">
       <div class="card-header">
         <h2 class="card-title">
@@ -877,7 +906,7 @@
       </div>
     </section>
 
-    <!-- 7. 今日の銭湯定休日（通常文字・, 区切り連続表示） -->
+    <!-- 7. 今日の銭湯定休日 -->
     <section class="card span-5">
       <div class="card-header">
         <h2 class="card-title">
@@ -890,7 +919,7 @@
       </div>
     </section>
 
-    <!-- 8. 今日のTV・ラジオ番組（午前/午後/夜/深夜 4区分タブ切り替え・最大30文字・以降…） -->
+    <!-- 8. 今日のTV・ラジオ番組 -->
     <section class="card span-7">
       <div class="card-header">
         <h2 class="card-title">
@@ -935,7 +964,7 @@
   const STORAGE_KEYS = {
     AUTH_CONFIG: "morning_briefing_auth_v1",
     GAS_CACHE: "morning_briefing_gas_v220",
-    WEATHER_CACHE: "morning_briefing_weather_v2"
+    WEATHER_CACHE: "morning_briefing_weather_v3"
   };
 
   const FALLBACK_COORDS = { lat: 34.6937, lon: 135.5023, fallbackCity: "大阪府 大阪市（既定値）" };
@@ -946,9 +975,6 @@
   let currentMediaItems = [];
   let selectedMediaSlot = getDefaultMediaSlot();
 
-  /**
-   * 18:00〜翌4:59 の間はダークモードを適用
-   */
   function applyDarkModeByTime(date = new Date()) {
     const h = date.getHours();
     const isDark = h >= 18 || h < 5;
@@ -1014,14 +1040,10 @@
     });
   });
 
-  /**
-   * 西暦・和暦（令和X年）・月日・曜日・［祝日名／大安／節気］を描画
-   */
   function renderHeaderDate(dayMeta = null) {
     const now = new Date();
     const days = ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"];
 
-    // 西暦・和暦
     const westernYear = now.getFullYear();
     let warekiStr = "";
     try {
@@ -1035,7 +1057,6 @@
     const yearEl = document.getElementById("current-year");
     yearEl.textContent = `${westernYear}年${warekiStr}`;
 
-    // 祝日／大安／二十四節気・雑節
     let koyomiHtml = "";
     if (dayMeta) {
       const parts = [dayMeta.holiday, dayMeta.rokuyo, dayMeta.sekki].filter(Boolean);
@@ -1178,7 +1199,6 @@
   function renderGasData(data, evening = isEveningMode()) {
     if (!data) return;
 
-    // 0. ヘッダー暦情報（祝日／大安／二十四節気・雑節）
     renderHeaderDate(data.dayMeta || null);
 
     // 1. 運行情報
@@ -1192,7 +1212,7 @@
       transitStatusEl.innerHTML = `<span class="status-dot"></span><span>${escapeHtml(data.transit.statusText || "平常運転")}</span>`;
     }
 
-    // 3. 今日の予定（最大30文字・以降…）
+    // 3. 今日の予定
     const eventsEl = document.getElementById("events-list");
     if (data.events && data.events.length > 0) {
       eventsEl.innerHTML = data.events.map(ev => {
@@ -1210,7 +1230,7 @@
       eventsEl.innerHTML = `<li class="empty-msg">${evening ? "今日・明日の予定はありません" : "本日の予定はありません"}</li>`;
     }
 
-    // 4. 今日のタスク（最大30文字・以降…）
+    // 4. 今日のタスク
     const tasksEl = document.getElementById("tasks-list");
     if (data.tasks && data.tasks.length > 0) {
       tasksEl.innerHTML = data.tasks.map(task => {
@@ -1229,7 +1249,7 @@
       tasksEl.innerHTML = `<li class="empty-msg">${evening ? "今日・明日のタスクはありません" : "本日のタスクはありません"}</li>`;
     }
 
-    // 5. おもなニュース（source ごとにタブ切り替え・最大30文字・以降…）
+    // 5. おもなニュース
     renderNewsWithTabs(data.news || []);
 
     // 6. 今日は何の日
@@ -1249,13 +1269,10 @@
       sentoContainer.innerHTML = `<p class="sento-open-msg">登録されている銭湯はすべて営業日です</p>`;
     }
 
-    // 8. 今日のTV・ラジオ番組（午前/午後/夜/深夜 4区分タブ切り替え・最大30文字・以降…）
+    // 8. 今日のTV・ラジオ番組
     renderMediaWithTabs(data.media || []);
   }
 
-  /* =========================================================
-     5. おもなニュース タブ描画・切り替え（最大30文字）
-     ========================================================= */
   function renderNewsWithTabs(newsItems) {
     currentNewsItems = newsItems;
     const tabsEl = document.getElementById("news-tabs");
@@ -1305,9 +1322,6 @@
     }).join("");
   }
 
-  /* =========================================================
-     8. 今日のTV・ラジオ番組 4区分タブ描画・切り替え（最大30文字）
-     ========================================================= */
   function renderMediaWithTabs(mediaItems) {
     currentMediaItems = mediaItems;
     const tabsEl = document.getElementById("media-tabs");
@@ -1359,8 +1373,11 @@
     }).join("");
   }
 
-  /* =========================================================
-     天気・洗濯指数（18:00〜23:59 は翌日の予報を取得して表示）
+/* =========================================================
+     天気・洗濯指数（ChatGPT・Copilotの妥当案を統合した改善版）
+     ・9:00〜16:00（昼以降は現在時刻〜16:00）の時間別予報で評価
+     ・降水確率30〜49%（降水量0mm）は即NGにせず「急な雨に注意」で外干し許容
+     ・飽差（気温×湿度）＋日射量＋適度な風（3〜5m/sピーク・7m/s以上は減点警告）
      ========================================================= */
   async function loadWeatherSection(forceRefresh = false) {
     const noticeEl = document.getElementById("weather-notice");
@@ -1370,14 +1387,14 @@
     const evening = isEveningMode(now);
     const targetDayIndex = evening ? 1 : 0;
 
-    const cachedRaw = localStorage.getItem(STORAGE_KEYS.WEATHER_CACHE);
+    const cachedRaw = localStorage.getItem("morning_briefing_weather_v4");
     if (cachedRaw) {
       try {
         const cached = JSON.parse(cachedRaw);
         const ageMinutes = (Date.now() - new Date(cached.savedAt).getTime()) / 60000;
         const isValidCache = isSameDay(new Date(cached.savedAt), now) && cached.isEvening === evening;
         if (isValidCache) {
-          renderWeatherUI(cached.data);
+          renderWeatherUI(cached.data, now);
           if (!forceRefresh && ageMinutes < 60) return;
         }
       } catch (e) {
@@ -1399,8 +1416,9 @@
     apiUrl.searchParams.set("latitude", locResult.lat);
     apiUrl.searchParams.set("longitude", locResult.lon);
     apiUrl.searchParams.set("current", "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m");
-    apiUrl.searchParams.set("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max");
-    apiUrl.searchParams.set("hourly", "relative_humidity_2m");
+    apiUrl.searchParams.set("daily", "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max");
+    apiUrl.searchParams.set("hourly", "temperature_2m,relative_humidity_2m,precipitation_probability,precipitation,shortwave_radiation,wind_speed_10m");
+    apiUrl.searchParams.set("wind_speed_unit", "ms");
     apiUrl.searchParams.set("timezone", "Asia/Tokyo");
     apiUrl.searchParams.set("forecast_days", "2");
 
@@ -1409,38 +1427,53 @@
       if (!res.ok) throw new Error(`Open-Meteo APIエラー (HTTP ${res.status})`);
       const data = await res.json();
 
-      if (!data.current || !data.daily) throw new Error("気象データの形式が不正です");
-
-      let targetHumidity = data.current.relative_humidity_2m;
-      if (evening && data.hourly && Array.isArray(data.hourly.relative_humidity_2m)) {
-        const daySlice = data.hourly.relative_humidity_2m.slice(33, 43);
-        if (daySlice.length > 0) {
-          targetHumidity = Math.round(daySlice.reduce((a, b) => a + b, 0) / daySlice.length);
-        }
+      if (!data.current || !data.daily || !data.hourly) {
+        throw new Error("気象データの形式が不正です");
       }
+
+      const dayOffset = targetDayIndex * 24;
+      const hourlySlice = [];
+      for (let h = 0; h < 24; h++) {
+        const idx = dayOffset + h;
+        hourlySlice.push({
+          hour: h,
+          temp: data.hourly.temperature_2m[idx],
+          humidity: data.hourly.relative_humidity_2m[idx],
+          precipProb: data.hourly.precipitation_probability[idx],
+          precip: data.hourly.precipitation[idx],
+          radiation: data.hourly.shortwave_radiation[idx],
+          windSpeed: data.hourly.wind_speed_10m[idx]
+        });
+      }
+
+      const daytimeHours = hourlySlice.filter(item => item.hour >= 9 && item.hour <= 16);
+      const daytimeHumidity = daytimeHours.length > 0
+        ? Math.round(daytimeHours.reduce((sum, x) => sum + x.humidity, 0) / daytimeHours.length)
+        : data.current.relative_humidity_2m;
+      const daytimePrecipProb = daytimeHours.length > 0
+        ? Math.max(...daytimeHours.map(x => x.precipProb))
+        : data.daily.precipitation_probability_max[targetDayIndex];
 
       const maxTemp = Math.round(data.daily.temperature_2m_max[targetDayIndex]);
       const minTemp = Math.round(data.daily.temperature_2m_min[targetDayIndex]);
-      const precipProb = data.daily.precipitation_probability_max[targetDayIndex];
       const weatherCode = evening ? data.daily.weather_code[1] : data.current.weather_code;
-      const windSpeed = evening ? data.daily.wind_speed_10m_max[1] : data.current.wind_speed_10m;
       const mainTemp = evening ? maxTemp : Math.round(data.current.temperature_2m);
 
       const weatherPayload = {
         cityName,
         isEvening: evening,
         mainTemp,
-        humidity: targetHumidity,
-        windSpeed,
+        humidity: evening ? daytimeHumidity : data.current.relative_humidity_2m,
         weatherCode,
         maxTemp,
         minTemp,
-        precipProb
+        precipProb: daytimePrecipProb,
+        hourlySlice
       };
 
-      renderWeatherUI(weatherPayload);
+      renderWeatherUI(weatherPayload, now);
 
-      localStorage.setItem(STORAGE_KEYS.WEATHER_CACHE, JSON.stringify({
+      localStorage.setItem("morning_briefing_weather_v4", JSON.stringify({
         savedAt: now.toISOString(),
         isEvening: evening,
         data: weatherPayload
@@ -1452,28 +1485,144 @@
         : err.message || "通信エラーが発生しました";
       document.getElementById("weather-detail").textContent = `天気取得失敗: ${reasonMsg}`;
       document.getElementById("laundry-index").textContent = "判定不可";
+      document.getElementById("laundry-sub").textContent = "";
     }
   }
 
-  function renderWeatherUI(w) {
+  function renderWeatherUI(w, now = new Date()) {
     document.getElementById("weather-location").textContent = w.cityName;
     const tempPrefix = w.isEvening ? `<small style="margin-right:4px;">明日最高</small>` : "";
     document.getElementById("weather-temp").innerHTML = `${tempPrefix}${w.mainTemp}<small>°C</small>`;
     document.getElementById("weather-detail").textContent =
-      `最高 ${w.maxTemp}°C / 最低 ${w.minTemp}°C ・ 降水確率 ${w.precipProb}% ・ 湿度 ${w.humidity}%`;
+      `最高 ${w.maxTemp}°C / 最低 ${w.minTemp}°C ・ 日中降水確率 ${w.precipProb}% ・ 湿度 ${w.humidity}%`;
     document.getElementById("weather-icon").innerHTML = getWeatherSvg(w.weatherCode);
 
-    const laundry = calculateLaundryIndex({
-      weatherCode: w.weatherCode,
-      precipProb: w.precipProb,
-      temp: w.maxTemp,
-      humidity: w.humidity,
-      windSpeed: w.windSpeed
-    });
+    const laundry = calculateRealisticLaundryIndex(w, now);
 
     const laundryEl = document.getElementById("laundry-index");
     laundryEl.textContent = laundry.label;
-    laundryEl.className = laundry.isGood ? "laundry-status-good" : "laundry-status-bad";
+    laundryEl.className = `laundry-status-${laundry.tone}`;
+
+    const subEl = document.getElementById("laundry-sub");
+    subEl.textContent = laundry.detail || "";
+  }
+
+  function calculateRealisticLaundryIndex(w, now = new Date()) {
+    const hours = Array.isArray(w.hourlySlice) ? w.hourlySlice : [];
+    const currentHour = now.getHours();
+
+    // 評価時間帯：9:00〜16:00（当日10時以降は現在時刻〜16:00）
+    let startHour = 9;
+    const endHour = 16;
+
+    if (!w.isEvening && currentHour >= 10 && currentHour <= 16) {
+      startHour = currentHour;
+    } else if (!w.isEvening && currentHour > 16) {
+      return {
+        label: "本日の外干し時間帯は終了",
+        tone: "warn",
+        detail: "18時以降は明日の洗濯指数に切り替わります"
+      };
+    }
+
+    const windowHours = hours.filter(h => h.hour >= startHour && h.hour <= endHour);
+    if (windowHours.length === 0) {
+      return { label: "判定データ不足", tone: "warn", detail: "" };
+    }
+
+    // 1. 雨リスク判定（降水量あり or 降水確率50%以上は即部屋干し推奨）
+    const maxRainProb = Math.max(...windowHours.map(h => h.precipProb || 0));
+    const totalRainMm = windowHours.reduce((sum, h) => sum + (h.precip || 0), 0);
+    const rainyHours = windowHours.filter(h => (h.precip || 0) >= 0.2 || (h.precipProb || 0) >= 50);
+
+    if (totalRainMm >= 0.5 || maxRainProb >= 50) {
+      const firstRain = rainyHours[0];
+      const rainNote = firstRain ? `${firstRain.hour}時頃から雨の予想` : "日中に雨の予想";
+      return {
+        label: "部屋干し推奨（雨の心配あり）",
+        tone: "bad",
+        detail: `${startHour}〜${endHour}時の最大降水確率 ${maxRainProb}%（${rainNote}）`
+      };
+    }
+
+    // 2. 各時間帯の「乾燥パワー」を算出（100点満点）
+    // 配点バランス：乾燥度(飽差) 45点 / 日射量 35点 / 適度な風速 20点
+    let totalEvapScore = 0;
+    let maxWind = 0;
+
+    windowHours.forEach(h => {
+      const t = h.temp ?? 15;
+      const rh = h.humidity ?? 60;
+      const rad = h.radiation ?? 0;   // W/m²
+      const wind = h.windSpeed ?? 2;  // m/s
+
+      if (wind > maxWind) maxWind = wind;
+
+      // Tetensの式による飽和水蒸気圧 es(hPa) と飽差 VPD(hPa)
+      const es = 6.1078 * Math.pow(10, (7.5 * t) / (t + 237.3));
+      const vpd = Math.max(0, es * (1 - rh / 100));
+
+      // 乾燥度スコア（0〜45点：VPD 12hPa以上で上限）
+      const vpdScore = Math.min(45, (vpd / 12) * 45);
+
+      // 日射スコア（0〜35点：600W/m²以上で上限）
+      const radScore = Math.min(35, (rad / 600) * 35);
+
+      // 風速スコア（0〜20点：3〜5m/sをピークとし、7m/s以上の強風は減点）
+      let windScore = 0;
+      if (wind < 1) {
+        windScore = 5;
+      } else if (wind < 3) {
+        windScore = 14;
+      } else if (wind <= 5) {
+        windScore = 20;
+      } else if (wind < 7) {
+        windScore = 12;
+      } else if (wind < 10) {
+        windScore = 4;
+      } else {
+        windScore = 0;
+      }
+
+      totalEvapScore += (vpdScore + radScore + windScore);
+    });
+
+    const avgHourlyScore = totalEvapScore / windowHours.length;
+
+    // 干せる残り時間係数（8時間フルなら1.0、午後から干す場合は目減り）
+    const availableHours = windowHours.length;
+    const durationFactor = Math.min(1.0, 0.45 + (availableHours / 8) * 0.55);
+    const finalScore = Math.round(avgHourlyScore * durationFactor);
+
+    // 補足注記（強風・降水確率30〜49%のにわか雨注意）
+    const notes = [`${startHour}〜${endHour}時評価`];
+    if (maxRainProb >= 30) {
+      notes.push(`急な雨注意(${maxRainProb}%)`);
+    }
+    if (maxWind >= 7) {
+      notes.push(`強風注意(${maxWind.toFixed(1)}m/s)`);
+    }
+    const detailStr = `指数 ${finalScore}（${notes.join("・")}）`;
+
+    // 降水確率30〜49%の日は、乾く条件でも「外干し可（急な雨に注意）」として安全側に倒す
+    if (maxRainProb >= 30 && finalScore >= 40) {
+      return {
+        label: "外干し可（急な雨に注意）",
+        tone: "warn",
+        detail: detailStr
+      };
+    }
+
+    if (finalScore >= 80) {
+      return { label: "大変よく乾く・外干し日和", tone: "good", detail: detailStr };
+    }
+    if (finalScore >= 60) {
+      return { label: "よく乾く・外干しOK", tone: "good", detail: detailStr };
+    }
+    if (finalScore >= 40) {
+      return { label: "やや乾きにくい（仕上げ部屋干し推奨）", tone: "warn", detail: detailStr };
+    }
+    return { label: "部屋干し推奨（乾きにくい気象条件）", tone: "bad", detail: detailStr };
   }
 
   function getCurrentCoordinatesWithReason() {
@@ -1516,32 +1665,6 @@
     } catch {
       return "現在地";
     }
-  }
-
-  function calculateLaundryIndex({ weatherCode, precipProb, temp, humidity, windSpeed }) {
-    if (weatherCode >= 51 || precipProb >= 50) {
-      return { label: "部屋干し推奨（雨の心配あり）", isGood: false };
-    }
-    if (precipProb >= 30) {
-      return { label: "部屋干し推奨（急な雨に注意）", isGood: false };
-    }
-    let score = 0;
-    if (weatherCode <= 1) score += 40;
-    else if (weatherCode <= 3) score += 25;
-
-    if (humidity <= 50) score += 30;
-    else if (humidity <= 65) score += 20;
-    else score += 10;
-
-    if (temp >= 20) score += 20;
-    else if (temp >= 12) score += 15;
-    else score += 5;
-
-    if (windSpeed >= 10) score += 10;
-
-    if (score >= 75) return { label: "大変よく乾く・外干し日和", isGood: true };
-    if (score >= 55) return { label: "よく乾く・外干しOK", isGood: true };
-    return { label: "外干し可能（やや乾きにくい）", isGood: true };
   }
 
   function getWeatherSvg(code) {
